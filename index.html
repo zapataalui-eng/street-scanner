@@ -7,7 +7,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="Scanner">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=1">
 <title>Street Scanner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -315,7 +316,7 @@ async function startCam(){
     mainId=track.getSettings?track.getSettings().deviceId:null;
     try{
       const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-      const u=devs.find(d=>/ultra ?wide|0\.5/i.test(d.label));
+      const u=devs.find(d=>/ultra ?wide/i.test(d.label)&&/back|rear|environment/i.test(d.label)&&!/front|user|face/i.test(d.label));
       if(u&&u.deviceId!==mainId)ultraId=u.deviceId;
     }catch(e){}
     $('gate').classList.remove('show');buildZooms();applyZoom(1);
@@ -331,7 +332,9 @@ function buildZooms(){
 async function applyZoom(z){
   z=Math.max(ultraId?.5:1,Math.min(10,z));
   const wantUltra=z<1&&ultraId;
-  if(wantUltra!==onUltra){try{await openStream(wantUltra?ultraId:mainId);onUltra=!!wantUltra}catch(e){toast('Could not switch lens')}}
+  if(wantUltra!==onUltra){try{await openStream(wantUltra?ultraId:mainId);onUltra=!!wantUltra}catch(e){toast('Could not switch lens')}
+    const fm=track&&track.getSettings?track.getSettings().facingMode:'';
+    if(onUltra&&fm==='user'){ultraId=null;onUltra=false;try{await openStream(mainId)}catch(e){}buildZooms();toast('0.5× lens not available');z=1}}
   zoom=z;
   const eff=onUltra?1:z;let hw=1;
   if(hwZoom&&!onUltra){hw=Math.min(hwZoom.max,Math.max(hwZoom.min,eff));try{await track.applyConstraints({advanced:[{zoom:hw}]})}catch(e){hw=1}}
