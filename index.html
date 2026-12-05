@@ -263,14 +263,59 @@ const rng=seed=>{let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(
 const pick=(r,[a,b],d=0)=>+(a+(b-a)*r()).toFixed(d);
 const money=n=>'$'+Math.round(+n||0).toLocaleString('en-US');
 function archOf(name){const n=name.toLowerCase().split(',').map(p=>p.trim());return A.findIndex(a=>a[0].some(k=>n.some(p=>p===k||(k.length>4&&p.includes(k)))))}
+/* Typical figures for popular models (roughly 2015–2020 generation, base/common trims).
+   val = rough private-sale range in USD for that generation. Estimates, not quotes. */
+const SPEC={
+ CAMRY:{hp:'203',z:'7.6',top:'135',drive:'FWD',seats:5,val:[13000,22000]},
+ COROLLA:{hp:'139',z:'9.5',top:'115',drive:'FWD',seats:5,val:[10000,17000]},
+ CIVIC:{hp:'158',z:'8.2',top:'125',drive:'FWD',seats:5,val:[12000,20000]},
+ ACCORD:{hp:'192',z:'7.3',top:'125',drive:'FWD',seats:5,val:[14000,23000]},
+ MAZDA3:{hp:'155–186',z:'7.5',top:'130',drive:'FWD',seats:5,val:[11000,17000]},
+ CX5:{hp:'187',z:'8.3',top:'120',drive:'AWD',seats:5,val:[13000,21000]},
+ RAV4:{hp:'176–203',z:'8.4',top:'115',drive:'AWD',seats:5,val:[14000,24000]},
+ CRV:{hp:'190',z:'7.6',top:'115',drive:'AWD',seats:5,val:[14000,23000]},
+ ALTIMA:{hp:'182–188',z:'7.7',top:'130',drive:'FWD',seats:5,val:[9000,17000]},
+ ELANTRA:{hp:'147',z:'8.7',top:'120',drive:'FWD',seats:5,val:[9000,15000]},
+ F150:{hp:'290–400',z:'6.5',top:'100',drive:'4WD',seats:6,val:[18000,35000]},
+ SILVERADO:{hp:'285–355',z:'6.8',top:'100',drive:'4WD',seats:6,val:[18000,34000]},
+ TACOMA:{hp:'278',z:'7.5',top:'110',drive:'4WD',seats:5,val:[20000,32000]},
+ TUNDRA:{hp:'381',z:'6.4',top:'110',drive:'4WD',seats:6,val:[22000,38000]},
+ WRANGLER:{hp:'285',z:'7.0',top:'105',drive:'4WD',seats:5,val:[18000,32000]},
+ EXPLORER:{hp:'280–300',z:'7.0',top:'115',drive:'AWD',seats:7,val:[14000,26000]},
+ MUSTANG:{hp:'300–460',z:'5.5',top:'145',drive:'RWD',seats:4,val:[15000,30000]},
+ MODEL3:{hp:'283–450',z:'5.3',top:'140',drive:'RWD',seats:5,val:[18000,28000],ev:1},
+ MODELY:{hp:'384',z:'4.8',top:'135',drive:'AWD',seats:5,val:[22000,32000],ev:1}
+};
+/* Realistic used-market ranges by vehicle type (2010s era). */
+const VAL={'Sports car':[15000,45000],'Convertible':[8000,25000],'Limousine':[10000,30000],'Taxi':[4000,12000],'Police van':[8000,20000],'Ambulance':[15000,40000],'Fire engine':[50000,200000],'Minivan':[8000,22000],'Heavy truck':[20000,60000],'Pickup':[14000,32000],'Off-roader':[12000,28000],'Wagon':[6000,16000],'Antique':[12000,30000],'Kart':[500,4000],'Bus':[10000,40000],'Scooter':[800,3000],'Motorcycle':[3000,12000],'Bicycle':[150,1500],'Work vehicle':[5000,30000],'Sedan':[7000,17000],'SUV':[10000,24000]};
+const CF={POOR:.55,ROUGH:.75,AVERAGE:.9,GOOD:1,PRISTINE:1.1};
+/* Travis County, TX annual registration (county tax office: ~$70–80 for a typical car or light truck; EVs +$200). */
+function regFee(type,ev,base){
+  if(['Heavy truck','Fire engine','Bus'].includes(base))return 'BY WEIGHT';
+  if(type==='BICYCLE'||type==='OTHER')return 'NOT REQUIRED';
+  if(type==='MOTORCYCLE'||type==='SCOOTER')return '$30 + FEES';
+  return ev?'$270–280':'$70–80';
+}
+function priceIt(d,range,lux,seed){
+  const r=rng(seed^0x5bd1);const mid=(range[0]+range[1])/2;
+  let v=mid*(.9+.2*r())*CF[d.condition]*(lux?1.6:1);
+  d.value=Math.round(v/100)*100;d.sell=Math.round(v*.8/100)*100;
+}
+function applySpec(d,badge,seed){
+  const sp=badge&&badge.model?SPEC[norm(badge.model)]:null;
+  if(sp){d.hp=sp.hp+' HP';d.zero60=sp.z+' S';d.top=sp.top+' MPH';d.drive=sp.drive;d.seats=sp.seats}
+  priceIt(d,sp?sp.val:(VAL[d.base]||[7000,17000]),badge&&badge.lux&&!sp,seed||1);
+  d.register=regFee(d.type,sp&&sp.ev,d.base);
+  d.specSrc=sp?'MODEL DATA':'TYPE ESTIMATE';
+  return d;
+}
 function build(i,label,seed,badge){
-  const r=rng(seed);let [,name,type,era,seats,storage,spec,hp,top,z,drive,access,sec,trk,val]=A[i];
-  const condition=COND[Math.floor(r()*COND.length)];let value=pick(r,val)*CM[condition];
-  if(badge&&badge.lux){spec='LUXURY';value*=1.8;access='SMART KEY';sec='HIGH-END';trk='ADVANCED'}
-  value=Math.round(value/50)*50;
-  const sell=Math.round(value*(.15+r()*.08)/50)*50,register=type==='BICYCLE'?0:Math.round(sell*(4+r()*3)/50)*50;
-  return {make:badge?badge.make:'Unknown',model:badge&&badge.model?badge.model:name,label,type,era,seats,storage,condition,specialist:spec,hp:hp[1]?pick(r,hp)+' HP':'HUMAN',
-    top:pick(r,top)+' MPH',zero60:z[1]?pick(r,z,1)+' S':'—',drive,access,security:sec,tracker:trk,sell,register};
+  const r=rng(seed);let [,name,type,era,seats,storage,spec,hp,top,z,drive,access,sec,trk]=A[i];
+  const condition=COND[Math.floor(r()*COND.length)];
+  if(badge&&badge.lux){spec='LUXURY';access='SMART KEY';sec='HIGH-END';trk='ADVANCED'}
+  const d={make:badge?badge.make:'Unknown',model:badge&&badge.model?badge.model:name,base:name,label,type,era,seats,storage,condition,specialist:spec,
+    hp:hp[1]?Math.round((hp[0]+hp[1])/2)+' HP':'HUMAN',top:Math.round((top[0]+top[1])/2)+' MPH',zero60:z[1]?((z[0]+z[1])/2).toFixed(1)+' S':'—',drive,access,security:sec,tracker:trk};
+  return applySpec(d,badge,seed);
 }
 
 function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),ms)}
@@ -531,7 +576,7 @@ function show(entry){
    <div class="pages" id="pages">
     <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
     <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r("ID'd by",d.idBy||'SHAPE')}${r('Badge read',d.badge||'—')}</div></div>
-    <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Sell value',money(d.sell))}${r('Cost to register',money(d.register))}</div></div>
+    <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Street value',money(d.value))}${r('Trade-in',money(d.sell))}${r('Register (TX/yr)',typeof d.register==='number'?money(d.register):d.register)}</div></div>
    </div>
    <form class="foot" id="tagf"><input id="nm" placeholder="Wrong? Type make & model" autocomplete="off" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}"><button class="cap" type="submit">Tag</button></form>
    <div class="conf">Match: ${esc(d.conf)}</div>`;
@@ -542,7 +587,7 @@ function show(entry){
     pages.onscroll=()=>dots.forEach((b,j)=>b.classList.toggle('on',j===at()));
   $('px').onclick=()=>$('pop').classList.remove('show');
   $('tagf').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(!v)return;const b=readBadge(v,99);
-    if(b){d.make=b.make;if(b.model)d.model=b.model}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
+    if(b){d.make=b.make;if(b.model){d.model=b.model;applySpec(d,b,entry.at|0)}}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
     save();show(entry)};
 }
 $('pop').onclick=e=>{if(e.target===$('pop')&&!analyzing)$('pop').classList.remove('show')};
@@ -568,7 +613,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b7';
+const BUILD='b8';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
