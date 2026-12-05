@@ -146,7 +146,7 @@ html.r90 body{transform:rotate(-90deg) translateX(-100%)}html.r270 body{transfor
 .toast.show{display:block}
 </style>
 <div class="pop" id="pop"><div class="box" id="box"></div></div>
-<div class="pop" id="gpop"><div class="gl"><h3 class="cap">Your garage <button class="side" id="gclose" style="width:40px;height:40px" aria-label="Close">✕</button></h3><div class="grid" id="grid"></div><p class="empty" id="gempty">No scans yet.</p></div></div>
+<div class="pop" id="gpop"><div class="gl"><h3 class="cap">Your garage <button class="side" id="gcog" style="width:40px;height:40px;margin-left:auto;margin-right:8px" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="side" id="gclose" style="width:40px;height:40px" aria-label="Close">✕</button></h3><div class="grid" id="grid"></div><p class="empty" id="gempty">No scans yet.</p><div id="gset" style="display:none;margin:22px 0 6px;padding:14px;border-top:1px solid #333;text-align:center"><div class="cap" style="color:#a3a59c;font-size:13px;letter-spacing:.1em;margin-bottom:10px">Settings</div><button id="unin" class="cap" style="margin:0 auto;display:block;background:none;border:1px solid #e23b2e;color:#e23b2e;padding:10px 18px;border-radius:10px;font:600 15px Oswald,sans-serif;letter-spacing:.06em">Uninstall WAiNK</button></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
@@ -884,7 +884,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b28';
+const BUILD='b29';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
@@ -907,6 +907,18 @@ fitScreen();/* the camera always fills the whole screen; re-check twice a second
 setInterval(()=>{try{if(!video.videoWidth)return;if(Math.abs(video.offsetWidth-innerWidth)>3||Math.abs(video.offsetHeight-innerHeight)>3||video.style.objectFit!=='cover')layout()}catch(e){}},500);
 window.__ss={readBadge,filt,grab,applyZoom,setMode,dbg:()=>({det,carBox})};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
 }
+</script>
+<script>
+(function(){const b=document.getElementById('unin');if(!b)return;const cg=document.getElementById('gcog'),gs=document.getElementById('gset');if(cg&&gs)cg.onclick=()=>{gs.style.display=gs.style.display==='none'?'block':'none';if(gs.style.display==='block')gs.scrollIntoView({behavior:'smooth',block:'end'})};
+const del=n=>new Promise(r=>{try{const q=indexedDB.deleteDatabase(n);q.onsuccess=q.onerror=q.onblocked=()=>r()}catch(e){r()}});
+b.onclick=async()=>{if(!confirm('Uninstall WAiNK? This deletes the downloaded AI brain, your garage and all saved data from this phone.'))return;
+b.disabled=true;b.textContent='Deleting...';
+try{const v=document.getElementById('cam');if(v&&v.srcObject)v.srcObject.getTracks().forEach(x=>x.stop())}catch(e){}
+try{let names=['wnk-clip','wnk','tensorflowjs','keyval-store','transformers-cache'];if(indexedDB.databases){const l=await indexedDB.databases();names=names.concat(l.map(d=>d.name).filter(Boolean))}for(const n of new Set(names))await del(n)}catch(e){}
+try{if(self.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+try{if(navigator.serviceWorker)for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}
+try{localStorage.clear();sessionStorage.clear()}catch(e){}
+document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;background:#000;color:#f1efe8;font-family:Oswald,sans-serif"><h2 style="letter-spacing:.08em">WAiNK DELETED</h2><p style="color:#a3a59c;font-size:17px;line-height:1.5">The AI brain, your garage and all saved data were removed from this phone.<br><br>Last step: press and hold the WAiNK icon on your home screen, tap Remove App, then Delete App.</p></div>'}})();
 </script>
 </body>
 </html>
