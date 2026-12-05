@@ -707,7 +707,7 @@ async function finish(){
   if(emb){for(const x of [ws?frame:grab(640,true),filt(crop,'boost')]){if(!x)continue;const e=embedOf(x);for(let k=0;k<e.length;k++)emb[k]+=e[k]*Math.max(1,embN)*.25}rm=refMatch(emb)}
   let cm=null;if(clipV&&window.__clipR&&avg>=.06){stage(crop,'Deep match',94,'Matching against thousands of cars…');try{cm=clipMatch(await clipEmbed(crop),badge&&badge.make?badge.make:null)}catch(err){}}
   if(cm)rm=cm;
-  const brand=badge&&badge.make?badge.make:(rm&&rm.mks>=(rm.clip?.7:.85)?rm.make:null);
+  const brand=badge&&badge.make?badge.make:(rm&&rm.mks>=(rm.clip?.5:.85)?rm.make:null);
   if(!cm&&emb&&badge&&badge.make){const r2=refMatch(emb,badge.make);if(r2)rm=r2}
   const matched=!!(rm&&avg>=.06&&brand),noBrand=!!(rm&&avg>=.06&&!brand);
   if(matched&&!(badge&&badge.model)){const mi=MAKES[norm(rm.make)];badge={make:rm.make,lux:mi?mi.lux:false,model:rm.model,code:rm.code,raw:badge?badge.raw:''};ai=byName(CODE[rm.code])}
@@ -728,6 +728,7 @@ async function finish(){
   if(!d.badge)d.badge='NOT READABLE';
   if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
   else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
+  if(!noBrand&&rm&&rm.clip&&rm.s<.8&&!(badge&&badge.model)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
   if(noBrand){d.make='???';d.model='???';d.alt=rm.make+' '+rm.model+'?';d.idBy='BODY ONLY · BADGE NOT READ';d.conf='LOW · logo not readable'}
   if(rm&&!d.gen)d.gen=rm.gen||'';if(rm&&rm.yr&&d.make!=='???')d.era=rm.yr[0]===rm.yr[1]?String(rm.yr[0]):rm.yr[0]+'–'+rm.yr[1];d.access=accessFor(d);d.tracker=trackerFor(d);const entry={d,img:shot,at:Date.now()};(window.__embs=window.__embs||{})[entry.at]=emb;
   garage.unshift(entry);garage=garage.slice(0,20);save();
@@ -867,7 +868,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b20';
+const BUILD='b21';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
