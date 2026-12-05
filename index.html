@@ -734,6 +734,7 @@ async function finish(){
   if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
   else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
   if(!noBrand&&rm&&rm.clip&&rm.s<.55&&!(badge&&badge.model&&!badge.rmb)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
+  if(cm&&cm.opts)d.opts=cm.opts.map(([n,p])=>n+' '+Math.round(p*100)+'%').join(' · ');
   if(cm&&cm.views>1)d.idBy=(d.idBy||'BODY')+' · '+cm.views+' ANGLES';
   if(noBrand){d.make='???';d.model='???';d.alt=rm.make+' '+rm.model+'?';d.idBy='BODY ONLY · BADGE NOT READ';d.conf='LOW · logo not readable'}
   if(rm&&!d.gen)d.gen=rm.gen||'';if(rm&&rm.yr&&d.make!=='???')d.era=rm.yr[0]===rm.yr[1]?String(rm.yr[0]):rm.yr[0]+'–'+rm.yr[1];d.access=accessFor(d);d.tracker=trackerFor(d);const entry={d,img:shot,at:Date.now()};(window.__embs=window.__embs||{})[entry.at]=emb;
@@ -820,8 +821,8 @@ function clipMatch(e,onlyMk,zIn){const R=window.__clipR;if(!R||!(e||zIn))return 
   let bk=Object.keys(bs).sort((a,b)=>bs[b]-bs[a])[0];if(onlyMk){const f=Object.keys(bs).find(m=>m.toLowerCase()===String(onlyMk).toLowerCase());if(!f)return{make:onlyMk,model:'???',code:'C',gen:'',yr:null,s:0,mks:0,s2:0,alt:'',clip:1};bk=f}
   const ms={};let bi=-1;for(let c=0;c<C;c++){if(R.models[c][0]!==bk)continue;const k=R.models[c][1];ms[k]=(ms[k]||0)+z[c];if(bi<0||z[c]>z[bi])bi=c}
   const mo=Object.keys(ms).sort((a,b)=>ms[b]-ms[a]);let gi=bi;for(let c=0;c<C;c++)if(R.models[c][0]===bk&&R.models[c][1]===mo[0]&&z[c]>(R.models[gi][1]===mo[0]?z[gi]:-1))gi=c;
-  const M=R.models[gi];const ob=Object.keys(bs).sort((a,b)=>bs[b]-bs[a]).find(b=>b!==bk);
-  return{make:bk,model:mo[0],code:M[2],gen:M[3]||'',yr:M[4],s:ms[mo[0]],mks:bs[bk],s2:mo[1]?ms[mo[1]]:0,alt:ob?ob+'?':'',clip:1}}
+  const M=R.models[gi];const allm={};for(let c=0;c<C;c++){const k=R.models[c][0]+' '+R.models[c][1];allm[k]=(allm[k]||0)+z[c]}const opts=Object.entries(allm).sort((a,b)=>b[1]-a[1]).slice(0,3);const ob=Object.keys(bs).sort((a,b)=>bs[b]-bs[a]).find(b=>b!==bk);
+  return{make:bk,model:mo[0],code:M[2],gen:M[3]||'',yr:M[4],s:ms[mo[0]],mks:bs[bk],s2:mo[1]?ms[mo[1]]:0,alt:ob?ob+'?':'',opts,clip:1}}
 function showError(img,why){
   fail();if(navigator.vibrate)navigator.vibrate(200);
   $('box').innerHTML=`<div class="shot"><img src="${esc(img)}" alt="Unclear scan"><button class="x" id="px" aria-label="Close">✕</button></div>
@@ -843,7 +844,7 @@ function show(entry){
    <div class="dots"><button class="on" aria-label="Page 1"></button><button aria-label="Page 2"></button><button aria-label="Page 3"></button></div></div><div class="swipe cap">‹ swipe for more ›</div>
    <div class="pages" id="pages">
     <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
-    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${d.alt?r('Closest',d.alt):''}${r('Body color',d.color||'—')}${r("ID'd by",d.idBy||'BODY')}${r('Badge read',d.badge||'—')}</div></div>
+    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${d.alt?r('Closest',d.alt):''}${d.opts?r('Top matches',d.opts):''}${r('Body color',d.color||'—')}${r("ID'd by",d.idBy||'BODY')}${r('Badge read',d.badge||'—')}</div></div>
     <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Street value',money(d.value))}${r('Trade-in',money(d.sell))}${r('Register (TX/yr)',typeof d.register==='number'?money(d.register):d.register)}</div></div>
    </div>
    <form class="foot" id="tagf"><input id="nm" placeholder="Wrong? Type make & model" autocomplete="off" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}"><button class="cap" type="submit">Tag</button></form>
@@ -882,7 +883,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b24';
+const BUILD='b25';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
