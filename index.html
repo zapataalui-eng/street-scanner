@@ -52,7 +52,24 @@ button{font:inherit;color:inherit;cursor:pointer}
 .go{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-size:20px;font-weight:600;letter-spacing:.04em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-</head>
+<style>#swap{position:fixed;left:14px;z-index:7;display:flex;padding:3px;border-radius:22px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#swap b{padding:7px 12px;border-radius:18px;color:rgba(255,255,255,.6);font:800 12px/1 -apple-system,system-ui;letter-spacing:.08em}
+#swap b.on{background:#fff;color:#000}body.recmode #swap b.r.on{background:#ff3b30;color:#fff}
+body.recmode #hold span{background:#ff3b30!important;border-color:#ff3b30!important;box-shadow:0 0 22px rgba(255,59,48,.55)}
+body.recmode #hold::after{content:'HOLD';position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:900 15px/1 -apple-system,system-ui;letter-spacing:.12em;pointer-events:none;z-index:2}
+body.rec #hold span{transform:scale(.86);transition:transform .15s}
+#recbar{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:8px;padding:8px 15px;border-radius:20px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 -apple-system,system-ui;letter-spacing:.03em;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+body.rec #recbar{display:flex}#recbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff3b30;animation:rb 1s infinite}#recbar.ok i{background:#34c759;animation:none}
+@keyframes rb{50%{opacity:.2}}
+#swap b{transition:background .25s,color .25s,transform .25s}#swap b.on{transform:scale(1.06)}
+#hold span{transition:background .3s,box-shadow .3s}
+#hold.flip{animation:flip .5s cubic-bezier(.3,.7,.3,1)}@keyframes flip{0%{transform:rotateY(0)}45%{transform:rotateY(90deg) scale(.8)}55%{transform:rotateY(-90deg) scale(.8)}100%{transform:rotateY(0) scale(1)}}
+#modeflash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);z-index:8;padding:14px 26px;border-radius:18px;background:rgba(0,0,0,.7);color:#fff;font:900 22px/1 -apple-system,system-ui;letter-spacing:.14em;opacity:0;pointer-events:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#modeflash.r{background:rgba(255,59,48,.85)}#modeflash.go{animation:mf .9s ease}
+@keyframes mf{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
+body.recmode #ret{border-color:rgba(255,59,48,.55)!important;transition:border-color .3s}
+body.rec #ret{border-color:rgba(255,59,48,.85)!important}
+</style></head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
 <div class="shade"></div>
@@ -62,7 +79,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="zooms" id="zooms"></div>
 <div class="hint cap" id="hint">Hold to scan · pinch to zoom</div>
 <nav class="bar">
-  <button class="side" id="torch" aria-label="Flashlight" disabled><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14h4" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button id="swap" aria-label="Switch between scan and record"><b class="s on">SCAN</b><b class="r">REC</b></button><div id="recbar"></div><div id="modeflash"></div><button class="side" id="torch" aria-label="Flashlight" disabled><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14h4" stroke="currentColor" stroke-width="2"/></svg></button>
   <button class="hold" id="hold" aria-label="Hold to scan">
     <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="6"/><circle id="prog" cx="48" cy="48" r="44" fill="none" stroke="#ff6a1a" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
     <span class="core"></span>
@@ -325,11 +342,11 @@ const setSt=t=>$('st').textContent=t;
 async function loadModel(){
   try{
     await tf.ready();
-    const IDB='indexeddb://ss-mnv2-050';
-    try{model=await mobilenet.load({version:2,alpha:0.5,modelUrl:IDB})}catch(e){model=null}
-    if(!model){setSt('Downloading scanner (first time only)…');model=await mobilenet.load({version:2,alpha:0.5});try{await model.model.save(IDB)}catch(e){}}
+    const IDB='indexeddb://ss-mnv2-100';
+    try{model=await mobilenet.load({version:2,alpha:1.0,modelUrl:IDB})}catch(e){model=null}
+    if(!model){setSt('Downloading scanner (first time only)…');model=await mobilenet.load({version:2,alpha:1.0});try{await model.model.save(IDB)}catch(e){}}
     tf.tidy(()=>model.infer(tf.zeros([224,224,3])));
-    setSt('Ready');loadOCR();
+    setSt('Ready');loadRefs();loadOCR();
   }catch(e){setSt('Scanner offline');toast('Could not load scanner. Check your connection.')}
 }
 function loadOCR(){
@@ -346,7 +363,7 @@ function loadOCR(){
 /* ---------- camera + zoom ---------- */
 async function openStream(id){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  const v=id?{deviceId:{exact:id},facingMode:{exact:'environment'},width:{ideal:1920},height:{ideal:1440}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}};
+  const v=id?{deviceId:{exact:id},facingMode:{exact:'environment'},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
   stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
   video.srcObject=stream;await video.play();layout();let lt=0;const li=setInterval(()=>{layout();if(++lt>10)clearInterval(li)},200);video.classList.add('live');
   track=stream.getVideoTracks()[0];
@@ -373,8 +390,8 @@ function layout(){
   const vw=video.videoWidth,vh=video.videoHeight,W=innerWidth,H=innerHeight;
   if(!vw||!vh){Object.assign(video.style,{width:W+'px',height:H+'px',left:'0px',top:'0px'});return}
   const k=(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,w=vw*k,h=vh*k;
-  const tb=document.querySelector('.top').getBoundingClientRect().bottom,zb=($('zooms').children.length?$('zooms'):$('hint')).getBoundingClientRect().top-8;
-  const cy=h<=zb-tb?(tb+zb)/2:H/2,top=cy-h/2;
+  const tb=document.querySelector('.top').getBoundingClientRect().bottom,zb=H;
+  const top=h<=H-tb?tb:(H-h)/2;
   Object.assign(video.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:top+'px'});
   window.__vo={ox:(W-w)/2,oy:top,s:k};
   const vis=[Math.max(0,(W-w)/2),Math.max(tb,top),Math.min(W,(W+w)/2),Math.min(zb,top+h)];
@@ -407,10 +424,10 @@ $('zooms').onclick=e=>{const b=e.target.closest('button');if(b){applyZoom(+b.dat
 /* pinch on the camera only */
 const pts=new Map();let pinch0=0,zoom0=1;
 const pd=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
-$('pinch').addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){pinch0=pd();zoom0=Math.max(1,zoom)}});
+$('pinch').addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){pinch0=pd();zoom0=zoom}});
 $('pinch').addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pts.size===2&&pinch0){const z=Math.max(1,Math.min(10,zoom0*pd()/pinch0));if(Math.abs(z-zoom)>.05){zoom=z;applyZoom(z)}}});
-['pointerup','pointercancel'].forEach(t=>$('pinch').addEventListener(t,e=>{pts.delete(e.pointerId);if(pts.size<2)pinch0=0}));
+  if(pts.size===2&&pinch0){const z=Math.max(ultraId?.5:1,Math.min(10,zoom0*pd()/pinch0));if(ultraId&&(z<.9)!==onUltra&&(z<1||onUltra)){if(!window.__pz)blip(800,.03,0,'square',.03);window.__pz=z<.9?.5:1;$('hint').textContent=z<.9?'Let go for 0.5×':'Let go for 1×';return}window.__pz=0;if(Math.abs(z-zoom)>.05){zoom=z;applyZoom(z)}}});
+['pointerup','pointercancel'].forEach(t=>$('pinch').addEventListener(t,e=>{pts.delete(e.pointerId);if(pts.size<2){pinch0=0;if(window.__pz){const z=window.__pz;window.__pz=0;applyZoom(z);$('hint').textContent=HINT()}}}));
 
 $('start').onclick=startCam;
 $('torch').onclick=async()=>{
@@ -469,6 +486,42 @@ function bodyColor(src){
     cnt[n]=(cnt[n]||0)+1}
   const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:'—';
 }
+/* ---------- car fingerprint library ---------- */
+const sq=document.createElement('canvas');sq.width=sq.height=224;const sqx=sq.getContext('2d');
+function sq224(src){sqx.clearRect(0,0,224,224);const s=Math.max(224/src.width,224/src.height),w=src.width*s,h=src.height*s;sqx.drawImage(src,(224-w)/2,(224-h)/2,w,h);return sq}
+function embedOf(src){return tf.tidy(()=>{const t=model.infer(sq224(src),true);return t.div(t.norm()).dataSync()})}
+async function loadRefs(){
+  try{
+    const meta=await (await fetch('clf.json?v='+BUILD)).json();
+    const buf=new Int8Array(await (await fetch('clf.bin?v='+BUILD)).arrayBuffer());
+    const D=meta.dim,H=meta.hid,C=meta.models.length;
+    window.__refs={D,H,C,models:meta.models,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)};
+    setSt('Ready · '+C+' models');
+  }catch(e){}
+}
+function myRefs(){try{return JSON.parse(localStorage.getItem('myrefs')||'[]')}catch(e){return[]}}
+function refMatch(e){
+  const R=window.__refs;if(!R||!e)return null;
+  let n=0;for(let k=0;k<e.length;k++)n+=e[k]*e[k];n=Math.sqrt(n)||1;
+  const {D,H,C,W1,W2,b1,b2,s1,s2}=R,x=new Float32Array(D);for(let k=0;k<D;k++)x[k]=e[k]/n*4;
+  const h=new Float32Array(H);for(let k=0;k<D;k++){const xk=x[k]*s1;if(!xk)continue;const o=k*H;for(let j=0;j<H;j++)h[j]+=xk*W1[o+j]}
+  for(let j=0;j<H;j++){h[j]+=b1[j];if(h[j]<0)h[j]=0}
+  const z=new Float32Array(C);for(let j=0;j<H;j++){const hj=h[j]*s2;if(!hj)continue;const o=j*C;for(let c=0;c<C;c++)z[c]+=hj*W2[o+c]}
+  let mx=-1e9;for(let c=0;c<C;c++){z[c]+=b2[c];if(z[c]>mx)mx=z[c]}let sum=0;for(let c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);sum+=z[c]}
+  const ord=[...z.keys()].sort((a,b)=>z[b]-z[a]);
+  let res={make:R.models[ord[0]][0],model:R.models[ord[0]][1],code:R.models[ord[0]][2],s:z[ord[0]]/sum,s2:z[ord[1]]/sum,alt:R.models[ord[1]][0]+' '+R.models[ord[1]][1]};
+  /* your own tagged cars win when they are a near-identical match */
+  const mine=myRefs();let bs=0,bm=null;
+  for(const m of mine){const v=Uint8Array.from(atob(m.v),c=>c.charCodeAt(0));let s=0;for(let k=0;k<D;k++)s+=((v[k]<<24)>>24)*(e[k]/n);s/=1016;if(s>bs){bs=s;bm=m}}
+  if(bm&&bs>=.9)res={make:bm.m[0],model:bm.m[1],code:bm.m[2],s:Math.max(res.s,.8),s2:0,alt:res.make+' '+res.model};
+  return res;
+}
+function learn(e,make,model,code){
+  if(!e)return;let n=0;for(let k=0;k<e.length;k++)n+=e[k]*e[k];n=Math.sqrt(n)||1;
+  const q=new Uint8Array(e.length);for(let k=0;k<e.length;k++)q[k]=Math.max(-127,Math.min(127,Math.round(e[k]/n*1016)))&255;
+  let b='';q.forEach(x=>b+=String.fromCharCode(x));const mine=myRefs();mine.push({i:mine.length,m:[make,model,code||'C'],v:btoa(b)});
+  while(mine.length>60)mine.shift();mine.forEach((m,i)=>m.i=i);try{localStorage.setItem('myrefs',JSON.stringify(mine))}catch(err){}
+}
 function sharpness(src){
   const w=160,h=Math.max(8,Math.round(src.height*w/src.width)),c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);const p=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);
@@ -496,7 +549,7 @@ const fail=()=>{blip(300,.18,0,'sawtooth',.07);blip(200,.3,.16,'sawtooth',.07)};
 /* ---------- hold to scan (shape) ---------- */
 const HOLD=1600,C=276.5;
 const prog=p=>$('prog').setAttribute('stroke-dashoffset',String(C*(1-Math.min(1,p))));
-let busy=false,analyzing=false,veh=0;const GEN=['grille','radiator grille','car wheel','car mirror'];
+let busy=false,analyzing=false,veh=0,emb=null,embN=0,RTH=.55,RMG=.15;const GEN=['grille','radiator grille','car wheel','car mirror'];
 async function loop(){
   if(!scanning)return;
   const p=(performance.now()-t0)/HOLD;prog(p);
@@ -505,9 +558,11 @@ async function loop(){
     try{
       let src=grab(320,false);if(frames%3===1)src=filt(src,'boost');if(frames%3===2)src=grab(320,true);
       const preds=await model.classify(src,8);frames++;
+      if(window.__refs){const e=embedOf(src);if(!emb)emb=new Float32Array(e.length);for(let k=0;k<e.length;k++)emb[k]+=e[k];embN++;
+        if(embN%3===1){const m=refMatch(emb);if(m&&m.s>.35)$('guess').textContent=m.make+' '+m.model+'…'}}
       for(const x of preds){const i=archOf(x.className);if(i>=0){const nm=x.className.split(',')[0].toLowerCase(),gen=GEN.includes(nm);veh+=x.probability;score[i]=score[i]||{s:0,l:x.className.split(',')[0]};score[i].s+=x.probability*(gen?.35:1)}}
       const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
-      $('guess').textContent=best?A[best[0]][1]+'…':'Scanning…';
+      if(!window.__refs||!emb)$('guess').textContent=best?A[best[0]][1]+'…':'Scanning…';
     }catch(e){}
     busy=false;
   }
@@ -516,17 +571,76 @@ async function loop(){
 }
 function begin(e){
   e.preventDefault();
+  if(recMode){walkStart(e);return}
   if(analyzing)return;
   if(!stream){startCam();return}
   if(!model){toast('Scanner still loading…');return}
   if(scanning)return;
-  scanning=true;score={};frames=0;veh=0;t0=performance.now();
+  scanning=true;score={};frames=0;veh=0;emb=null;embN=0;t0=performance.now();
   document.body.classList.add('scanning');$('hint').textContent='Keep holding…';
   if(navigator.vibrate)navigator.vibrate(20);
   humStart();loop();
 }
-function stopScanUI(){scanning=false;cancelAnimationFrame(raf);humStop();prog(0);document.body.classList.remove('scanning');$('hint').textContent='Hold to scan · pinch to zoom'}
-function cancel(){if(!scanning)return;stopScanUI();toast('Hold until the ring fills')}
+/* ---------- REC mode: hold the red HOLD button and walk around; it collects points on each car and keeps the best, sharpest frame; let go to see it ---------- */
+let recMode=false,walking=false,wBusy=false,cl=null,wMiss=0,walkShot=null,wBest=null;const NEED=8;
+const HINT=()=>recMode?'REC · hold HOLD and walk around · let go to see the car':'Hold to scan · pinch to zoom';
+function cosv(a,b){let s=0,na=0,nb=0;for(let k=0;k<a.length;k++){s+=a[k]*b[k];na+=a[k]*a[k];nb+=b[k]*b[k]}return s/Math.sqrt(na*nb||1)}
+function lum(c){const w=48,h=Math.max(8,Math.round(c.height*w/c.width)),t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);const p=x.getImageData(0,0,w,h).data;let s=0;for(let i=0;i<p.length;i+=4)s+=.299*p[i]+.587*p[i+1]+.114*p[i+2];return s/(p.length/4)}
+function newCl(){cl={sum:null,n:0,veh:0,frames:0,score:{},bestQ:0,c:null,f:null,m:null}}
+function placeUI(){const b=document.querySelector('.bar');if(b)$('swap').style.bottom=(innerHeight-b.getBoundingClientRect().top+14)+'px';const t=document.querySelector('.top');if(t)$('recbar').style.top=(t.getBoundingClientRect().bottom+10)+'px'}
+function recUI(t,p,ok){const r=$('recbar');r.innerHTML='<i></i>'+esc(t);r.classList.toggle('ok',!!ok);prog(p||0)}
+function snap(c){return{sum:Float32Array.from(c.sum),n:c.n,veh:c.veh,frames:c.frames,score:JSON.parse(JSON.stringify(c.score)),c:c.c,f:c.f,m:c.m}}
+async function walkTick(){
+  if(!walking)return;
+  if(analyzing||wBusy||!model||video.readyState<2){setTimeout(walkTick,200);return}
+  wBusy=true;
+  try{
+    const raw=grab(320,true),dark=lum(raw)<70,src=dark?filt(raw,'boost'):raw;
+    const preds=await model.classify(src,8);let v=0;const sc={};
+    for(const x of preds){const i=archOf(x.className);if(i>=0){const nm=x.className.split(',')[0].toLowerCase();v+=x.probability;sc[i]={s:x.probability*(GEN.includes(nm)?.35:1),l:x.className.split(',')[0]}}}
+    const sh=sharpness(src),lk=wBest&&wBest.m?' · ✓ '+wBest.m.make+' '+wBest.m.model:'';
+    if(!walking){}
+    else if(v<.08){if(++wMiss>=5){newCl();wMiss=0}recUI((dark?'Low light · point at a car (flashlight helps)':'Point at a car')+lk,cl.n/NEED,!!lk)}
+    else if(sh<(dark?5:12))recUI('Hold steadier…'+lk,cl.n/NEED,!!lk);
+    else{
+      const e=embedOf(src);
+      if(cl.sum&&cosv(cl.sum,e)<.5){if(++wMiss>=3){newCl();wMiss=0}}else wMiss=0;
+      if(!cl.sum)cl.sum=new Float32Array(e.length);
+      const q=Math.min(1,v)*Math.min(1,sh/40)*(dark?.7:1);
+      for(let k=0;k<e.length;k++)cl.sum[k]+=e[k]*(.5+q);
+      for(const i in sc){cl.score[i]=cl.score[i]||{s:0,l:sc[i].l};cl.score[i].s+=sc[i].s}
+      cl.n++;cl.veh+=v;cl.frames++;
+      if(q>=cl.bestQ){cl.bestQ=q;cl.c=grab(1100,false);cl.f=grab(900,true)}
+      const m=window.__refs?refMatch(cl.sum):null;cl.m=m;
+      const sure=m&&m.s>=RTH&&m.s-m.s2>=RMG&&cl.n>=NEED;
+      if(sure&&(!wBest||!wBest.m||m.s>=wBest.m.s||(wBest.m.make+wBest.m.model)===(m.make+m.model))){
+        const nw=!wBest||!wBest.m||(wBest.m.make+wBest.m.model)!==(m.make+m.model);wBest=snap(cl);
+        if(nw){done();if(navigator.vibrate)navigator.vibrate([20,30,20])}
+        recUI('✓ '+m.make+' '+m.model+' · '+Math.round(m.s*100)+'% · let go to view',1,true);
+      }else recUI((m&&m.s>.3?m.make+' '+m.model+'?':'Reading car…')+' · '+Math.min(cl.n,NEED)+'/'+NEED+' pts'+lk,Math.min(1,cl.n/NEED),!!lk);
+      if(cl.n>=60)newCl();
+    }
+  }catch(err){}
+  wBusy=false;if(walking)setTimeout(walkTick,120);
+}
+function walkStart(e){
+  if(analyzing||walking)return;
+  if(!stream){startCam();return}
+  if(!model){toast('Scanner still loading…');return}
+  try{e.target.closest('button').setPointerCapture(e.pointerId)}catch(err){}
+  walking=true;newCl();wBest=null;wMiss=0;document.body.classList.add('rec');placeUI();
+  if(navigator.vibrate)navigator.vibrate(20);blip(700,.07);humStart();
+  recUI('Point at a car',0);walkTick();
+}
+function walkStop(){
+  if(!walking)return;walking=false;humStop();document.body.classList.remove('rec');prog(0);
+  const pick=wBest||(cl&&cl.n>=4&&cl.m&&cl.m.s>=.2?snap(cl):null);
+  if(!pick){fail();toast('No car locked. Get the whole car in view and hold longer.');return}
+  const go=()=>{if(wBusy){setTimeout(go,60);return}emb=pick.sum;embN=pick.n;score=pick.score;veh=pick.veh;frames=pick.frames;walkShot={c:pick.c,f:pick.f};finish()};go();
+}
+function setMode(r){recMode=r;document.body.classList.toggle('recmode',r);const b=$('swap').children;b[0].classList.toggle('on',!r);b[1].classList.toggle('on',r);$('hint').textContent=HINT();blip(r?900:600,.05,0,'square',.04);blip(r?1300:450,.06,.07,'square',.04);if(navigator.vibrate)navigator.vibrate(15);const h=$('hold');h.classList.remove('flip');void h.offsetWidth;h.classList.add('flip');const f=$('modeflash');f.textContent=r?'● REC MODE':'SCAN MODE';f.className=r?'r':'';void f.offsetWidth;f.classList.add('go')}
+function stopScanUI(){scanning=false;cancelAnimationFrame(raf);humStop();prog(0);document.body.classList.remove('scanning');$('hint').textContent=HINT()}
+function cancel(){if(walking){walkStop();return}if(!scanning)return;stopScanUI();toast('Hold until the ring fills')}
 const hb=$('hold');
 hb.addEventListener('pointerdown',begin);
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>hb.addEventListener(ev,cancel));
@@ -538,7 +652,7 @@ function stage(img,label,pct,step){
 }
 async function finish(){
   stopScanUI();analyzing=true;
-  const crop=grab(1100,false),frame=grab(900,true);
+  const ws=walkShot;walkShot=null;const crop=ws?ws.c:grab(1100,false),frame=ws?ws.f:grab(900,true);
   const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
   const avg=veh/Math.max(1,frames),sharp=sharpness(crop);
   $('box').innerHTML=`<div class="shot"><img id="aimg" alt=""><span class="flt cap" id="flt">Original</span><div class="abar"><i id="abar"></i></div></div>
@@ -557,6 +671,10 @@ async function finish(){
   analyzing=false;
   let ai=best?+best[0]:-1;
   if(badge&&badge.code)ai=byName(CODE[badge.code]);
+  let rm=null;
+  if(emb){for(const x of [ws?frame:grab(640,true),filt(crop,'boost')]){if(!x)continue;const e=embedOf(x);for(let k=0;k<e.length;k++)emb[k]+=e[k]*Math.max(1,embN)*.25}rm=refMatch(emb)}
+  const matched=!!(rm&&rm.s>=RTH&&rm.s-rm.s2>=RMG&&avg>=.06);
+  if(matched&&!(badge&&badge.model)){const mi=MAKES[norm(rm.make)];badge={make:rm.make,lux:mi?mi.lux:false,model:rm.model,code:rm.code,raw:badge?badge.raw:''};ai=byName(CODE[rm.code])}
   const blurry=sharp<18;
   if(!badge&&(ai<0||avg<.12||blurry)){
     const why=[];if(blurry)why.push('Image too blurry. Hold the phone steady.');
@@ -571,7 +689,10 @@ async function finish(){
   d.idBy=badge&&avg>=.12?'BODY + BADGE':badge?'BADGE':'BODY';
   d.badge=badge?badge.raw:(ocr?'NOT READABLE':'—');
   d.conf=badge&&badge.model?'HIGH':avg>.5?'HIGH':avg>.25?'MEDIUM':'LOW';
-  const entry={d,img:shot,at:Date.now()};
+  if(!d.badge)d.badge='NOT READABLE';
+  if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.8?'HIGH':'MEDIUM')+' · '+Math.round(rm.s*100)+'%'}
+  else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
+  const entry={d,img:shot,at:Date.now()};(window.__embs=window.__embs||{})[entry.at]=emb;
   garage.unshift(entry);garage=garage.slice(0,20);save();
   done();if(navigator.vibrate)navigator.vibrate([30,40,30]);
   show(entry);
@@ -597,7 +718,7 @@ function show(entry){
    <div class="dots"><button class="on" aria-label="Page 1"></button><button aria-label="Page 2"></button><button aria-label="Page 3"></button></div></div><div class="swipe cap">‹ swipe for more ›</div>
    <div class="pages" id="pages">
     <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
-    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r('Body color',d.color||'—')}${r("ID'd by",d.idBy||'BODY')}${r('Badge read',d.badge||'—')}</div></div>
+    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${d.alt?r('Closest',d.alt):''}${r('Body color',d.color||'—')}${r("ID'd by",d.idBy||'BODY')}${r('Badge read',d.badge||'—')}</div></div>
     <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Street value',money(d.value))}${r('Trade-in',money(d.sell))}${r('Register (TX/yr)',typeof d.register==='number'?money(d.register):d.register)}</div></div>
    </div>
    <form class="foot" id="tagf"><input id="nm" placeholder="Wrong? Type make & model" autocomplete="off" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}"><button class="cap" type="submit">Tag</button></form>
@@ -609,7 +730,7 @@ function show(entry){
     pages.onscroll=()=>dots.forEach((b,j)=>b.classList.toggle('on',j===at()));
   $('px').onclick=()=>$('pop').classList.remove('show');
   $('tagf').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(!v)return;const b=readBadge(v,99);
-    if(b){if(b.model||b.code){const ai=b.code?byName(CODE[b.code]):Math.max(0,byName(d.base));const nd=build(ai,d.label,entry.at|0,b);nd.condition=d.condition;applySpec(nd,b,entry.at|0);nd.idBy='TAGGED';nd.badge=d.badge;nd.conf='HIGH';entry.d=nd}else d.make=b.make}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
+    if(b){if(b.model||b.code){const ai=b.code?byName(CODE[b.code]):Math.max(0,byName(d.base));const nd=build(ai,d.label,entry.at|0,b);nd.condition=d.condition;applySpec(nd,b,entry.at|0);nd.idBy='TAGGED';if(b.model&&window.__embs&&window.__embs[entry.at])learn(window.__embs[entry.at],b.make,b.model,b.code);nd.badge=d.badge;nd.conf='HIGH';entry.d=nd}else d.make=b.make}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
     save();show(entry)};
 }
 $('pop').onclick=e=>{if(e.target===$('pop')&&!analyzing)$('pop').classList.remove('show')};
@@ -636,7 +757,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b12';
+const BUILD='b13';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
@@ -644,7 +765,7 @@ if(IPHONE)loadModel();
 else{$('lock').classList.remove('show');$('gmsg').textContent='WAiNK is made for iPhone. Open this link in Safari on your iPhone.';$('start').hidden=true;$('gate').classList.add('show')}
 let unlocked=false;try{unlocked=localStorage.getItem('ss_unlock')===KEY}catch(e){}
 if(IPHONE){if(unlocked)boot();else $('code').focus();}
-window.__ss={readBadge,filt,grab,applyZoom};
+window.__ss={readBadge,filt,grab,applyZoom,setMode};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
 }
 </script>
 </body>
