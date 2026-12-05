@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
-<meta name="apple-mobile-web-app-title" content="Scanner">
+<meta name="apple-mobile-web-app-title" content="WAiNK">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<title>Street Scanner</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<title>WAiNK</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js">
@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .line{position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc);box-shadow:0 0 22px 4px var(--acc);display:none}
 .scanning .line{display:block;animation:sw 1s ease-in-out infinite alternate}
 @keyframes sw{to{top:100%}}
-.guess{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);white-space:nowrap;font-size:18px;letter-spacing:.04em;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}
+.guess{position:absolute;left:50%;top:12px;transform:translateX(-50%);white-space:nowrap;font-size:18px;letter-spacing:.04em;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}
 .scanning .guess{opacity:1}
 .zooms{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 160px);display:flex;gap:8px;background:rgba(0,0,0,.45);padding:5px;border-radius:999px}
 .zooms button{min-width:44px;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.12);font-size:15px;font-weight:600;padding:0 10px}
@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <video id="cam" playsinline muted autoplay></video>
 <div class="shade"></div>
 <div id="pinch"></div>
-<header class="top"><h1 class="cap">Street <b>Scanner</b></h1><span class="pill" id="st">Loading scanner…</span></header>
+<header class="top"><h1>WAi<b>NK</b></h1><span class="pill" id="st">Loading scanner…</span></header>
 <div class="ret" id="ret"><i></i><i></i><i></i><i></i><div class="line"></div><div class="guess cap" id="guess">Scanning…</div></div>
 <div class="zooms" id="zooms"></div>
 <div class="hint cap" id="hint">Hold to scan · pinch to zoom</div>
@@ -70,14 +70,14 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button class="side" id="gar" aria-label="Garage"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z M7 20v-6h10v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
 </nav>
 <div class="gate show" id="lock" style="z-index:9"><form id="lockf">
-  <h2 class="cap" style="font-size:34px;margin:0 0 6px">Street <span style="color:var(--acc)">Scanner</span></h2>
+  <h2 style="font-size:34px;margin:0 0 6px">WAi<span style="color:var(--acc)">NK</span></h2>
   <p>Private. Enter your code.</p>
   <input id="code" type="password" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Entry code" style="width:220px;min-height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#000;color:#fff;font:24px system-ui,sans-serif;text-align:center;letter-spacing:.3em;-webkit-user-select:text;user-select:text;margin-bottom:14px"><br>
   <button class="go cap" type="submit">Unlock</button>
   <p id="lockerr" style="color:#ff8a7a;min-height:1.4em"></p>
 </form></div>
 <div class="gate" id="gate"><div>
-  <h2 class="cap" style="font-size:34px;margin:0 0 6px">Street <span style="color:var(--acc)">Scanner</span></h2>
+  <h2 style="font-size:34px;margin:0 0 6px">WAi<span style="color:var(--acc)">NK</span></h2>
   <p id="gmsg">Point at any car, bike or scooter and hold the button to scan it.</p>
   <button class="go cap" id="start">Start camera</button>
 </div></div>
@@ -373,7 +373,13 @@ function layout(){
   const vw=video.videoWidth,vh=video.videoHeight,W=innerWidth,H=innerHeight;
   if(!vw||!vh){Object.assign(video.style,{width:W+'px',height:H+'px',left:'0px',top:'0px'});return}
   const k=(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,w=vw*k,h=vh*k;
-  Object.assign(video.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:(H-h)/2+'px'});
+  const tb=document.querySelector('.top').getBoundingClientRect().bottom,zb=($('zooms').children.length?$('zooms'):$('hint')).getBoundingClientRect().top-8;
+  const cy=h<=zb-tb?(tb+zb)/2:H/2,top=cy-h/2;
+  Object.assign(video.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:top+'px'});
+  window.__vo={ox:(W-w)/2,oy:top,s:k};
+  const vis=[Math.max(0,(W-w)/2),Math.max(tb,top),Math.min(W,(W+w)/2),Math.min(zb,top+h)];
+  const rt=$('ret'),mx=(vis[2]-vis[0])*.04,my=(vis[3]-vis[1])*.03;
+  Object.assign(rt.style,{left:vis[0]+mx+'px',top:vis[1]+my+'px',width:(vis[2]-vis[0]-2*mx)+'px',height:(vis[3]-vis[1]-2*my)+'px',right:'auto',bottom:'auto'});
 }
 video.addEventListener('loadedmetadata',layout);video.addEventListener('resize',layout);addEventListener('resize',()=>setTimeout(layout,50));
 function buildZooms(){
@@ -418,7 +424,7 @@ $('torch').onclick=async()=>{
 /* ---------- grab exactly what is inside the scan box, at the current zoom ---------- */
 function grab(maxW,full){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return null;
-  const W=innerWidth,H=innerHeight,s=(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  const W=innerWidth,H=innerHeight,vo=window.__vo,s=vo?vo.s:(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,ox=vo?vo.ox:(W-vw*s)/2,oy=vo?vo.oy:(H-vh*s)/2;
   let sx=0,sy=0,sw=vw,sh=vh;
   if(!full){const r=$('ret').getBoundingClientRect();sx=Math.max(0,(r.left-ox)/s);sy=Math.max(0,(r.top-oy)/s);sw=Math.min(vw-sx,r.width/s);sh=Math.min(vh-sy,r.height/s)}
   else{sx=Math.max(0,-ox/s);sy=Math.max(0,-oy/s);sw=Math.min(vw,W/s);sh=Math.min(vh,H/s)}
@@ -630,12 +636,12 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b11';
+const BUILD='b12';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
 if(IPHONE)loadModel();
-else{$('lock').classList.remove('show');$('gmsg').textContent='Street Scanner is made for iPhone. Open this link in Safari on your iPhone.';$('start').hidden=true;$('gate').classList.add('show')}
+else{$('lock').classList.remove('show');$('gmsg').textContent='WAiNK is made for iPhone. Open this link in Safari on your iPhone.';$('start').hidden=true;$('gate').classList.add('show')}
 let unlocked=false;try{unlocked=localStorage.getItem('ss_unlock')===KEY}catch(e){}
 if(IPHONE){if(unlocked)boot();else $('code').focus();}
 window.__ss={readBadge,filt,grab,applyZoom};
