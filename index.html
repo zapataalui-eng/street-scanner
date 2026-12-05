@@ -2,123 +2,112 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
 <title>Street Scanner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js">
 <style>
-/* VOICE: in-game phone app, night street, confident and terse
-   IDEA: an open-world game's vehicle scan overlay on your own photo
-   PICTURE: your photo full-bleed, darkened, with a stat card floating on it
-   COLOUR and TYPE: asphalt black, navy header, khaki/olive panel, orange accent; Oswald condensed caps
-   LAYOUT: viewfinder first, card swipes through 3 pages, garage of past scans below */
-:root{color-scheme:dark;--bg:#0d0f12;--ink:#f1efe8;--mut:#9a9c94;--navy:#2b2d4a;--olive:#4a4a36;--khaki:#d8d3c2;--acc:#ff6a1a;--line:rgba(255,255,255,.16)}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-.cap{font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em}
-button{font:inherit;cursor:pointer}
-button:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+:root{--acc:#ff6a1a;--navy:#2b2d4a;--olive:#4a4a36;--khaki:#d8d3c2;--ink:#f1efe8;--mut:#a3a59c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Oswald,Impact,sans-serif;overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.cap{text-transform:uppercase}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.55))}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(rgba(0,0,0,.7),transparent)}
+.top h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em}.top h1 b{color:var(--acc)}
+.pill{background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 12px;font-size:13px;font-family:system-ui,sans-serif}
+.ret{position:fixed;left:12%;right:12%;top:24%;bottom:30%;pointer-events:none}
+.ret i{position:absolute;width:38px;height:38px;border:4px solid #fff;opacity:.9}
+.ret i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}.ret i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.ret i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}.ret i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.scanning .ret i{border-color:var(--acc)}
+.line{position:absolute;left:0;right:0;top:0;height:3px;background:var(--acc);box-shadow:0 0 22px 4px var(--acc);display:none}
+.scanning .line{display:block;animation:sw 1s ease-in-out infinite alternate}
+@keyframes sw{to{top:100%}}
+.guess{position:absolute;left:50%;bottom:-44px;transform:translateX(-50%);white-space:nowrap;font-size:18px;letter-spacing:.04em;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}
+.scanning .guess{opacity:1}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:16px 24px calc(env(safe-area-inset-bottom) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.side{width:54px;height:54px;border-radius:50%;border:0;background:rgba(0,0,0,.55);display:grid;place-items:center;justify-self:center}
+.side.on{background:#fff;color:#000}
+.side[disabled]{opacity:.35}
+.hold{position:relative;width:96px;height:96px;border-radius:50%;border:0;background:transparent;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hold svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.hold .core{position:absolute;inset:12px;border-radius:50%;background:#fff;transition:transform .15s,background .15s}
+.scanning .hold .core{transform:scale(.86);background:var(--acc)}
+.hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 132px);text-align:center;font-size:16px;letter-spacing:.06em;text-shadow:0 2px 8px #000}
+.gate{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:#0d0f12}
+.gate.show{display:grid}
+.gate p{font-family:system-ui,sans-serif;color:var(--mut);max-width:320px}
+.go{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-size:20px;font-weight:600;letter-spacing:.04em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<video id="cam" playsinline muted autoplay></video>
+<div class="shade"></div>
+<header class="top"><h1 class="cap">Street <b>Scanner</b></h1><span class="pill" id="st">Loading scanner…</span></header>
+<div class="ret" id="ret"><i></i><i></i><i></i><i></i><div class="line"></div><div class="guess cap" id="guess">Scanning…</div></div>
+<div class="hint cap" id="hint">Hold to scan</div>
+<nav class="bar">
+  <button class="side" id="torch" aria-label="Flashlight" disabled><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14h4" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button class="hold" id="hold" aria-label="Hold to scan">
+    <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="6"/><circle id="prog" cx="48" cy="48" r="44" fill="none" stroke="#ff6a1a" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
+    <span class="core"></span>
+  </button>
+  <button class="side" id="gar" aria-label="Garage"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z M7 20v-6h10v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+</nav>
+<div class="gate" id="gate"><div>
+  <h2 class="cap" style="font-size:34px;margin:0 0 6px">Street <span style="color:var(--acc)">Scanner</span></h2>
+  <p id="gmsg">Point at any car, bike or scooter and hold the button to scan it.</p>
+  <button class="go cap" id="start">Start camera</button>
+</div></div>
 
 <style>
-.top{display:flex;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);gap:12px}
-.top h1{margin:0;font-size:26px;line-height:1.05;font-weight:700}
-.top h1 b{color:var(--acc)}
-.top small{color:var(--mut);font-size:13px}
-</style>
-<header class="top">
-  <div><h1 class="cap">Street <b>Scanner</b></h1><small>Snap any car, bike or scooter. Get its stats.</small></div>
-</header>
-
-<style>
-.stage{position:relative;margin:0 max(4vw,16px);border-radius:18px;overflow:hidden;min-height:min(78vh,640px);background:#15181d radial-gradient(120% 80% at 70% 20%,#262a33,#0d0f12);display:grid;place-items:center;isolation:isolate}
-.stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.55) saturate(.9);z-index:-1}
-.reticle{position:absolute;inset:14%;pointer-events:none;z-index:-1}
-.reticle i{position:absolute;width:34px;height:34px;border:3px solid var(--acc);opacity:.85}
-.reticle i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
-.reticle i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
-.reticle i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
-.reticle i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
-.scanline{position:absolute;left:14%;right:14%;height:2px;background:var(--acc);box-shadow:0 0 18px var(--acc);top:14%;display:none;animation:sweep 1.6s ease-in-out infinite alternate}
-.busy .scanline{display:block}
-@keyframes sweep{to{top:86%}}
-.empty{text-align:center;padding:24px;max-width:340px}
-.empty p{color:var(--mut);margin:8px 0 20px}
-.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-weight:600;font-size:16px;cursor:pointer}
-.btn.ghost{background:rgba(255,255,255,.1);color:var(--ink);border:1px solid var(--line)}
-.btn input{position:absolute;width:1px;height:1px;opacity:0}
-.status{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:8px 16px;border-radius:999px;font-size:15px;white-space:nowrap;display:none}
-.busy .status{display:block}
-.err{color:#ffb4a0;margin-top:12px;font-size:15px}
-</style>
-<section class="stage" id="stage">
-  <img id="photo" alt="" hidden>
-  <div class="reticle"><i></i><i></i><i></i><i></i></div>
-  <div class="scanline"></div>
-  <div class="empty" id="empty">
-    <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><rect x="6" y="18" width="60" height="42" rx="8" fill="none" stroke="#ff6a1a" stroke-width="4"/><circle cx="36" cy="39" r="12" fill="none" stroke="#f1efe8" stroke-width="4"/><rect x="24" y="10" width="24" height="10" rx="3" fill="#ff6a1a"/></svg>
-    <h2 class="cap" style="margin:8px 0 0;font-size:32px;line-height:1.05">Scan a ride</h2>
-    <p>Point at a car, motorcycle, scooter or bike. Runs free on your phone, no account.</p>
-    <div class="btns">
-      <label class="btn">Take photo<input type="file" accept="image/*" capture="environment" id="cam"></label>
-      <label class="btn ghost">Upload<input type="file" accept="image/*" id="lib"></label>
-    </div>
-    <div class="err" id="err"></div>
-  </div>
-  <div id="cardwrap" hidden></div>
-  <div class="status cap" id="status">Scanning…</div>
-</section>
-
-<style>
-#cardwrap{width:min(440px,92%);padding:18px 0}
-.dots{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:8px}
-.dots button{width:12px;height:12px;border-radius:50%;border:0;background:rgba(255,255,255,.45);padding:0}
-.dots button.on{background:#fff;transform:scale(1.2)}
-.dots .r3{width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:700 13px Oswald,sans-serif;transform:none}
-.name{display:flex;gap:8px;margin-top:12px}.name input{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.55);color:var(--ink);padding:0 16px;font:16px Inter,sans-serif}
-.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:4px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.pop.show{display:flex}
+.box{width:min(380px,100%);max-height:88vh;overflow:auto;animation:popin .22s ease-out}
+@keyframes popin{from{transform:scale(.9);opacity:0}}
+.shot{position:relative;border-radius:6px 6px 0 0;overflow:hidden;aspect-ratio:16/10;background:#111}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .x{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.6);font-size:22px;line-height:1}
+.dots{position:absolute;bottom:8px;right:10px;display:flex;gap:7px;align-items:center}
+.dots button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.5);padding:0}
+.dots button.on{background:#fff}
+.dots .r3{width:30px;height:30px;background:#fff;color:#111;font-weight:700;font-size:12px}
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .pages::-webkit-scrollbar{display:none}
 .pg{flex:0 0 100%;scroll-snap-align:start}
-.hd{background:var(--navy);padding:12px 18px;position:relative;overflow:hidden}
-.hd .mk{font-size:20px;color:#c9c9d6;line-height:1.1}
-.hd .md{font-size:26px;line-height:1.05;font-weight:600}
-.rows{padding:4px 18px 8px}
-.olive{background:rgba(74,74,54,.92)}
-.khaki{background:rgba(216,211,194,.95);color:#1d1d1a}
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:2px solid rgba(255,255,255,.18);font-size:20px}
-.khaki .row{border-color:rgba(0,0,0,.12)}
-.row:last-child{border:0}
-.row b{font-weight:500;text-align:right;white-space:nowrap}
-.ico{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#2a2a2a;margin-left:8px;vertical-align:middle}
-.note{font:14px/1.45 Inter,sans-serif;text-transform:none;padding:10px 0 4px;opacity:.85}
-.under{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap}
-.back{display:flex;align-items:center;gap:10px;background:none;border:0;color:#fff;font:600 20px Oswald,sans-serif;min-height:44px}
-.back span{width:28px;height:28px;border:4px solid #fff;border-radius:50%}
-.conf{font-size:13px;color:var(--mut)}
-</style>
-
-<style>
-.garage{padding:28px max(4vw,16px) 40px}
-.garage h2{margin:0 0 12px;font-size:28px;line-height:1.05}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.tile{border:0;padding:0;background:#181b20;border-radius:12px;overflow:hidden;text-align:left;color:var(--ink)}
+.hd{background:var(--navy);padding:10px 16px}
+.hd .mk{font-size:16px;color:#c9c9d6;line-height:1.1}.hd .md{font-size:24px;font-weight:600;line-height:1.05}
+.rows{padding:2px 16px 6px}
+.olive{background:rgba(74,74,54,.97)}
+.khaki{background:#d8d3c2;color:#1d1d1a}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:2px solid rgba(255,255,255,.16);font-size:18px}
+.khaki .row{border-color:rgba(0,0,0,.12)}.row:last-child{border:0}
+.row b{font-weight:500;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.ico{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#2a2a2a}
+.foot{display:flex;gap:8px;padding:10px;background:#15171b;border-radius:0 0 6px 6px}
+.foot input{flex:1;min-height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:#000;color:#fff;padding:0 14px;font:16px system-ui,sans-serif}
+.foot button{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-weight:600}
+.conf{font:12px system-ui,sans-serif;color:var(--mut);text-align:center;padding:8px 0 0}
+.gl{width:min(420px,100%);max-height:80vh;overflow:auto;background:#15171b;border-radius:10px;padding:14px}
+.gl h3{margin:0 0 10px;font-size:24px;display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:0;padding:0;background:#22252b;border-radius:8px;overflow:hidden;text-align:left}
 .tile img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
-.tile div{padding:8px 10px}
-.tile .cap{font-size:17px;line-height:1.1}
-.tile small{color:var(--mut);font-size:13px}
-.none{color:var(--mut)}
-.clr{margin-top:14px;background:none;border:1px solid var(--line);color:var(--mut);border-radius:999px;min-height:40px;padding:0 16px;font-size:14px}
+.tile div{padding:6px 8px;font-size:15px;line-height:1.15}
+.tile small{display:block;color:var(--mut);font:12px system-ui,sans-serif}
+.empty{font:15px system-ui,sans-serif;color:var(--mut)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 62px);transform:translateX(-50%);background:rgba(0,0,0,.8);padding:8px 14px;border-radius:999px;font:14px system-ui,sans-serif;display:none;white-space:nowrap}
+.toast.show{display:block}
 </style>
-<section class="garage">
-  <h2 class="cap">Your garage</h2>
-  <div class="grid" id="grid"></div>
-  <p class="none" id="none">No scans yet. Your scanned rides land here.</p>
-  <button class="clr" id="clr" hidden>Clear garage</button>
-</section>
+<div class="pop" id="pop"><div class="box" id="box"></div></div>
+<div class="pop" id="gpop"><div class="gl"><h3 class="cap">Your garage <button class="side" id="gclose" style="width:40px;height:40px" aria-label="Close">✕</button></h3><div class="grid" id="grid"></div><p class="empty" id="gempty">No scans yet.</p></div></div>
+<div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
@@ -126,10 +115,11 @@ button:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-off
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let model=null, loading=null, garage=[], cur=null;
-try{garage=JSON.parse(localStorage.getItem('garage')||'[]')}catch(e){garage=[]}
+const video=$('cam');
+let model=null,stream=null,track=null,torchOn=false,scanning=false,t0=0,raf=0,score={},frames=0,actx=null,hum=null,garage=[];
+try{garage=JSON.parse(localStorage.getItem('garage2')||'[]')}catch(e){}
 
-/* Archetypes: [keywords in ImageNet label, name, type, era, seats, storage, specialist, hp[min,max], top[min,max], zero60[min,max], drive, access, security, tracker, value[min,max]] */
+/* [keywords, name, type, era, seats, storage, specialist, hp, top, 0-60, drive, access, security, tracker, value] */
 const A=[
  [['sports car','racer','race car'],'Sports car','SPORT','2010s MODERN',2,1,'TUNER',[300,650],[155,200],[3.0,4.8],'RWD','SMART KEY','HIGH-END','ADVANCED',[35000,140000]],
  [['convertible'],'Convertible','COUPE','2000s MODERN',2,1,'LUXURY',[200,450],[130,170],[4.5,6.5],'RWD','KEY CLONER','ALARMED','STANDARD',[12000,60000]],
@@ -152,130 +142,173 @@ const A=[
  [['snowmobile','tractor','forklift','amphibian','tank'],'Work vehicle','OTHER','2000s MODERN',1,2,'UTILITY',[40,150],[25,60],[0,0],'4WD','HOTWIRE','BASIC','NONE',[5000,40000]],
  [['car wheel','grille','radiator grille','car mirror','sedan','car'],'Sedan','SEDAN','2010s MODERN',5,3,'COMMUTER',[150,300],[115,140],[6,8.5],'FWD','KEY CLONER','ALARMED','STANDARD',[6000,30000]]
 ];
-const COND=['POOR','ROUGH','AVERAGE','AVERAGE','GOOD','GOOD','PRISTINE'];
-const CMULT={POOR:.35,ROUGH:.6,AVERAGE:.85,GOOD:1,PRISTINE:1.2};
-
-function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return((s>>>0)%10000)/10000}}
+const COND=['POOR','ROUGH','AVERAGE','AVERAGE','GOOD','GOOD','PRISTINE'],CM={POOR:.35,ROUGH:.6,AVERAGE:.85,GOOD:1,PRISTINE:1.2};
+const rng=seed=>{let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return((s>>>0)%10000)/10000}};
 const pick=(r,[a,b],d=0)=>+(a+(b-a)*r()).toFixed(d);
-
-function build(arch,label,seed){
-  const r=rng(seed);
-  const [,name,type,era,seats,storage,spec,hp,top,z,drive,access,sec,trk,val]=arch;
-  const condition=COND[Math.floor(r()*COND.length)];
-  const value=Math.round(pick(r,val)*CMULT[condition]/50)*50;
-  const sell=Math.round(value*(.15+r()*.08)/50)*50;
-  const register=type==='BICYCLE'?0:Math.round(sell*(4+r()*3)/50)*50;
-  const zz=z[1]?pick(r,z,1)+' S':'—';
-  return {make:'Unknown',model:name,label,type,era,seats,storage,condition,specialist:spec,
-    hp:hp[1]?pick(r,hp)+' HP':'HUMAN',top:pick(r,top)+' MPH',zero60:zz,drive,access,security:sec,tracker:trk,value,sell,register};
+const money=n=>'$'+Math.round(+n||0).toLocaleString('en-US');
+function archOf(name){
+  const n=name.toLowerCase().split(',').map(p=>p.trim());
+  return A.findIndex(a=>a[0].some(k=>n.some(p=>p===k||(k.length>4&&p.includes(k)))));
+}
+function build(i,label,seed){
+  const r=rng(seed),[,name,type,era,seats,storage,spec,hp,top,z,drive,access,sec,trk,val]=A[i];
+  const condition=COND[Math.floor(r()*COND.length)],value=Math.round(pick(r,val)*CM[condition]/50)*50;
+  const sell=Math.round(value*(.15+r()*.08)/50)*50,register=type==='BICYCLE'?0:Math.round(sell*(4+r()*3)/50)*50;
+  return {make:'Unknown',model:name,label,type,era,seats,storage,condition,specialist:spec,hp:hp[1]?pick(r,hp)+' HP':'HUMAN',
+    top:pick(r,top)+' MPH',zero60:z[1]?pick(r,z,1)+' S':'—',drive,access,security:sec,tracker:trk,sell,register};
 }
 
-function match(preds){
-  for(const p of preds){
-    const n=p.className.toLowerCase();
-    for(const a of A) if(a[0].some(k=>n.split(',').some(p=>{p=p.trim();return p===k||(k.length>4&&p.includes(k))}))) return {arch:a,label:p.className.split(',')[0],prob:p.probability};
-  }
-  return null;
-}
+function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),ms)}
+function setSt(t){$('st').textContent=t}
 
-function loadModel(){
-  if(model)return Promise.resolve(model);
-  if(!loading){
-    $('status').textContent='Loading scanner…';
-    loading=(async()=>{
-      if(!window.mobilenet||!window.tf) throw new Error('lib');
-      model=await mobilenet.load({version:2,alpha:1.0});
-      return model;
-    })().catch(e=>{loading=null;throw e});
-  }
-  return loading;
-}
-
-function shrink(file){
-  return new Promise((res,rej)=>{
-    const img=new Image();
-    img.onload=()=>{
-      const k=Math.min(1,1280/Math.max(img.width,img.height));
-      const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      URL.revokeObjectURL(img.src);
-      res({canvas:c,url:c.toDataURL('image/jpeg',.82)});
-    };
-    img.onerror=()=>rej(new Error('Could not read that image.'));
-    img.src=URL.createObjectURL(file);
-  });
-}
-function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i+=97)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0}
-function thumb(c){const t=document.createElement('canvas');const k=320/Math.max(c.width,c.height);t.width=c.width*k;t.height=c.height*k;t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.7)}
-
-const money=n=>Number.isFinite(+n)?'$'+Math.round(+n).toLocaleString('en-US'):'—';
-const ICON={key:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="5" cy="8" r="3.5" fill="none" stroke="#ff8a1a" stroke-width="2"/><path d="M8 8h7M12 8v3M14.5 8v2" stroke="#ff8a1a" stroke-width="2"/></svg>',
-shield:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1l6 2.5v4C14 11 11.5 14 8 15 4.5 14 2 11 2 7.5v-4z" fill="#ff8a1a"/><rect x="7" y="4" width="2" height="5" fill="#2a2a2a"/><rect x="7" y="10" width="2" height="2" fill="#2a2a2a"/></svg>',
-pin:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1a5 5 0 015 5c0 4-5 9-5 9S3 10 3 6a5 5 0 015-5z" fill="#ff8a1a"/><circle cx="8" cy="6" r="2" fill="#2a2a2a"/></svg>'};
-
-function card(d){
-  const r=(k,v,ic='')=>`<div class="row cap"><span>${esc(k)}</span><b>${esc(v)}${ic?`<span class="ico">${ICON[ic]}</span>`:''}</b></div>`;
-  const hd=`<div class="hd cap"><div class="mk">${esc(d.make)}</div><div class="md">${esc(d.model)}</div></div>`;
-  return `<div class="dots"><button class="on" aria-label="Page 1"></button><button aria-label="Page 2"></button><button aria-label="Page 3"></button><button class="r3" aria-label="Next page">R3</button></div>
-  <div class="pages" id="pages" tabindex="0">
-   <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
-   <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r('Scanned as',d.label)}</div></div>
-   <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Sell value',money(d.sell))}${r('Cost to register',money(d.register))}</div></div>
-  </div>
-  <form class="name" id="nameform"><input id="nm" placeholder="Know it? Type make & model" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}" autocomplete="off"><button class="btn ghost" type="submit">Tag</button></form>
-  <div class="under"><button class="back" id="back"><span></span>Back</button><span class="conf">Match: ${esc(d.conf||'—')}</span></div>`;
-}
-
-function show(entry){
-  cur=entry;const d=entry.d;
-  $('photo').src=entry.t;$('photo').hidden=false;$('empty').hidden=true;
-  const w=$('cardwrap');w.innerHTML=card(d);w.hidden=false;
-  const pages=$('pages'),dots=[...w.querySelectorAll('.dots button:not(.r3)')];
-  const at=()=>Math.round(pages.scrollLeft/pages.clientWidth);
-  const go=i=>pages.scrollTo({left:i*pages.clientWidth,behavior:'smooth'});
-  dots.forEach((b,i)=>b.onclick=()=>go(i));
-  w.querySelector('.r3').onclick=()=>go((at()+1)%3);
-  pages.onscroll=()=>dots.forEach((b,j)=>b.classList.toggle('on',j===at()));
-  pages.onkeydown=e=>{if(e.key==='ArrowRight')go(Math.min(2,at()+1));if(e.key==='ArrowLeft')go(Math.max(0,at()-1))};
-  $('back').onclick=reset;
-  $('nameform').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(!v)return;
-    const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model;save();renderGarage();show(entry)};
-}
-function reset(){$('cardwrap').hidden=true;$('photo').hidden=true;$('empty').hidden=false;$('err').textContent=''}
-
-async function scan(file){
-  if(!file)return;
-  $('err').textContent='';
-  let img;
-  try{img=await shrink(file)}catch(e){$('err').textContent=e.message;return}
-  $('photo').src=img.url;$('photo').hidden=false;$('empty').hidden=true;$('stage').classList.add('busy');
+/* ---------- model: small + warmed up so scans feel instant ---------- */
+async function loadModel(){
   try{
-    const m=await loadModel();
-    $('status').textContent='Scanning…';
-    const preds=await m.classify(img.canvas,10);
-    const hit=match(preds);
-    if(!hit){reset();$('err').textContent='No ride found. Get the whole vehicle in frame. (Saw: '+(preds[0]?preds[0].className.split(',')[0]:'nothing')+')';return}
-    const d=build(hit.arch,hit.label,hashStr(img.url));
-    d.conf=hit.prob>.5?'HIGH':hit.prob>.15?'MEDIUM':'LOW';
-    const entry={d,t:thumb(img.canvas),at:Date.now()};
-    garage.unshift(entry);garage=garage.slice(0,24);save();renderGarage();show(entry);
+    await tf.ready();
+    model=await mobilenet.load({version:2,alpha:0.5});
+    tf.tidy(()=>model.infer(tf.zeros([224,224,3])));
+    setSt('Ready');
+  }catch(e){setSt('Scanner offline');toast('Could not load scanner. Check your connection.')}
+}
+
+/* ---------- camera ---------- */
+async function startCam(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream;await video.play();
+    track=stream.getVideoTracks()[0];
+    const caps=track.getCapabilities?track.getCapabilities():{};
+    $('torch').disabled=false;$('torch').dataset.ok=caps.torch?'1':'';
+    $('gate').classList.remove('show');
   }catch(e){
-    reset();$('err').textContent='Scanner failed to load. Check your connection and try again.';
-  }finally{$('stage').classList.remove('busy')}
+    $('gmsg').textContent='Camera blocked. Allow camera access for this site in your browser settings, then tap Start camera.';
+    $('gate').classList.add('show');
+  }
 }
-function save(){try{localStorage.setItem('garage',JSON.stringify(garage))}catch(e){garage=garage.slice(0,8);try{localStorage.setItem('garage',JSON.stringify(garage))}catch(_){}}}
-function renderGarage(){
-  $('grid').innerHTML=garage.map((g,i)=>`<button class="tile" data-i="${i}"><img src="${esc(g.t)}" alt=""><div><div class="cap">${g.d.make==='Unknown'?'':esc(g.d.make)+' '}${esc(g.d.model)}</div><small>${esc(g.d.type)} · ${money(g.d.sell)}</small></div></button>`).join('');
-  $('none').hidden=garage.length>0;$('clr').hidden=!garage.length;
+$('start').onclick=startCam;
+$('torch').onclick=async()=>{
+  if(!track)return;
+  if(!$('torch').dataset.ok){toast('Flashlight not supported in this browser');return}
+  torchOn=!torchOn;
+  try{await track.applyConstraints({advanced:[{torch:torchOn}]});$('torch').classList.toggle('on',torchOn)}
+  catch(e){torchOn=false;toast('Flashlight not supported in this browser')}
+};
+
+/* ---------- sound (made in-browser, no files) ---------- */
+function audio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==='suspended')actx.resume();return actx}
+function humStart(){
+  const a=audio();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain(),l=a.createOscillator(),lg=a.createGain();
+  o.type='sawtooth';o.frequency.value=420;l.frequency.value=9;lg.gain.value=60;
+  l.connect(lg).connect(o.frequency);o.connect(g).connect(a.destination);
+  g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(.06,a.currentTime+.08);
+  o.frequency.linearRampToValueAtTime(900,a.currentTime+1.6);
+  o.start();l.start();hum={o,l,g};
 }
-$('grid').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;show(garage[+b.dataset.i]);$('stage').scrollIntoView({behavior:'smooth'})};
-$('clr').onclick=()=>{garage=[];save();renderGarage();reset()};
-$('cam').onchange=e=>{scan(e.target.files[0]);e.target.value=''};
-$('lib').onchange=e=>{scan(e.target.files[0]);e.target.value=''};
-renderGarage();
-setTimeout(()=>loadModel().catch(()=>{}),300);
+function humStop(){if(!hum||!actx)return;const t=actx.currentTime;hum.g.gain.linearRampToValueAtTime(0,t+.06);hum.o.stop(t+.08);hum.l.stop(t+.08);hum=null}
+function blip(f,d,when=0,type='square',v=.08){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;o.connect(g).connect(a.destination);const t=a.currentTime+when;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d)}
+const done=()=>{blip(880,.12,0);blip(1320,.22,.1)};
+const fail=()=>{blip(220,.25,0,'sawtooth',.06)};
+
+/* ---------- hold to scan ---------- */
+const HOLD=1600,C=276.5;
+const prog=p=>$('prog').setAttribute('stroke-dashoffset',String(C*(1-Math.min(1,p))));
+let busy=false;
+async function loop(){
+  if(!scanning)return;
+  const p=(performance.now()-t0)/HOLD;prog(p);
+  if(model&&!busy&&video.readyState>=2){
+    busy=true;
+    try{
+      const preds=await model.classify(video,8);frames++;
+      for(const x of preds){const i=archOf(x.className);if(i>=0)score[i]=(score[i]||{s:0,l:x.className.split(',')[0]}),score[i].s+=x.probability}
+      const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
+      $('guess').textContent=best?A[best[0]][1]+'…':'Scanning…';
+    }catch(e){}
+    busy=false;
+  }
+  if(p>=1){finish();return}
+  raf=requestAnimationFrame(loop);
+}
+function begin(e){
+  e.preventDefault();
+  if(!stream){startCam();return}
+  if(!model){toast('Scanner still loading…');return}
+  if(scanning)return;
+  scanning=true;score={};frames=0;t0=performance.now();
+  document.body.classList.add('scanning');$('hint').textContent='Keep holding…';
+  if(navigator.vibrate)navigator.vibrate(20);
+  humStart();loop();
+}
+function cancel(){
+  if(!scanning)return;
+  scanning=false;cancelAnimationFrame(raf);humStop();prog(0);
+  document.body.classList.remove('scanning');$('hint').textContent='Hold to scan';
+  toast('Hold until the ring fills');
+}
+function snap(){
+  const c=document.createElement('canvas'),w=video.videoWidth||640,h=video.videoHeight||480,k=Math.min(1,900/Math.max(w,h));
+  c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(video,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.78);
+}
+function finish(){
+  scanning=false;cancelAnimationFrame(raf);humStop();prog(0);
+  document.body.classList.remove('scanning');$('hint').textContent='Hold to scan';
+  const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
+  if(!best||best[1].s/Math.max(1,frames)<.04){fail();toast('No ride found. Get the whole vehicle in the box.');return}
+  const shot=snap(),avg=best[1].s/Math.max(1,frames);
+  let seed=2166136261;for(let i=0;i<shot.length;i+=211)seed=Math.imul(seed^shot.charCodeAt(i),16777619);
+  const d=build(+best[0],best[1].l,seed);d.conf=avg>.35?'HIGH':avg>.12?'MEDIUM':'LOW';
+  const entry={d,img:shot,at:Date.now()};
+  garage.unshift(entry);garage=garage.slice(0,20);save();
+  done();if(navigator.vibrate)navigator.vibrate([30,40,30]);
+  show(entry);
+}
+const hb=$('hold');
+hb.addEventListener('pointerdown',begin);
+['pointerup','pointercancel','pointerleave'].forEach(ev=>hb.addEventListener(ev,cancel));
+hb.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- result popup ---------- */
+const ICON={key:'<svg width="14" height="14" viewBox="0 0 16 16"><circle cx="5" cy="8" r="3.5" fill="none" stroke="#ff8a1a" stroke-width="2"/><path d="M8 8h7M12 8v3M14.5 8v2" stroke="#ff8a1a" stroke-width="2"/></svg>',
+shield:'<svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1l6 2.5v4C14 11 11.5 14 8 15 4.5 14 2 11 2 7.5v-4z" fill="#ff8a1a"/></svg>',
+pin:'<svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1a5 5 0 015 5c0 4-5 9-5 9S3 10 3 6a5 5 0 015-5z" fill="#ff8a1a"/></svg>'};
+function show(entry){
+  const d=entry.d,r=(k,v,ic)=>`<div class="row cap"><span>${esc(k)}</span><b>${esc(v)}${ic?`<span class="ico">${ICON[ic]}</span>`:''}</b></div>`;
+  const hd=`<div class="hd cap"><div class="mk">${esc(d.make)}</div><div class="md">${esc(d.model)}</div></div>`;
+  $('box').innerHTML=`<div class="shot"><img src="${esc(entry.img)}" alt="Scanned vehicle"><button class="x" id="px" aria-label="Close">✕</button>
+   <div class="dots"><button class="on" aria-label="Page 1"></button><button aria-label="Page 2"></button><button aria-label="Page 3"></button><button class="r3" aria-label="Next page">R3</button></div></div>
+   <div class="pages" id="pages">
+    <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
+    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r('Scanned as',d.label)}</div></div>
+    <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Sell value',money(d.sell))}${r('Cost to register',money(d.register))}</div></div>
+   </div>
+   <form class="foot" id="tagf"><input id="nm" placeholder="Know it? Make & model" autocomplete="off" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}"><button class="cap" type="submit">Tag</button></form>
+   <div class="conf">Match: ${esc(d.conf)}</div>`;
+  $('pop').classList.add('show');
+  const pages=$('pages'),dots=[...$('box').querySelectorAll('.dots button:not(.r3)')],at=()=>Math.round(pages.scrollLeft/pages.clientWidth);
+  const go=i=>{pages.scrollTo({left:i*pages.clientWidth,behavior:'smooth'});blip(660,.05,0,'square',.04)};
+  dots.forEach((b,i)=>b.onclick=()=>go(i));
+  $('box').querySelector('.r3').onclick=()=>go((at()+1)%3);
+  pages.onscroll=()=>dots.forEach((b,j)=>b.classList.toggle('on',j===at()));
+  $('px').onclick=()=>$('pop').classList.remove('show');
+  $('tagf').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(!v)return;const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model;save();show(entry)};
+}
+$('pop').onclick=e=>{if(e.target===$('pop'))$('pop').classList.remove('show')};
+
+/* ---------- garage ---------- */
+function save(){for(;;){try{localStorage.setItem('garage2',JSON.stringify(garage));return}catch(e){if(!garage.length)return;garage.pop()}}}
+$('gar').onclick=()=>{
+  $('grid').innerHTML=garage.map((g,i)=>`<button class="tile" data-i="${i}"><img src="${esc(g.img)}" alt=""><div class="cap">${g.d.make==='Unknown'?'':esc(g.d.make)+' '}${esc(g.d.model)}<small>${esc(g.d.type)} · ${money(g.d.sell)}</small></div></button>`).join('');
+  $('gempty').hidden=garage.length>0;$('gpop').classList.add('show');
+};
+$('grid').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;$('gpop').classList.remove('show');show(garage[+b.dataset.i])};
+$('gclose').onclick=()=>$('gpop').classList.remove('show');
+
+/* ---------- boot: camera + model in parallel ---------- */
+loadModel();
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)startCam();
+else{$('gmsg').textContent='This browser has no camera access. Open the link in Safari or Chrome.';$('gate').classList.add('show')}
 }
 </script>
-
 </body>
 </html>
