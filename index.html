@@ -346,9 +346,9 @@ function loadOCR(){
 /* ---------- camera + zoom ---------- */
 async function openStream(id){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  const v=id?{deviceId:{exact:id},facingMode:{exact:'environment'},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
+  const v=id?{deviceId:{exact:id},facingMode:{exact:'environment'},width:{ideal:1920},height:{ideal:1440}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}};
   stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
-  video.srcObject=stream;await video.play();layout();video.classList.add('live');
+  video.srcObject=stream;await video.play();layout();let lt=0;const li=setInterval(()=>{layout();if(++lt>10)clearInterval(li)},200);video.classList.add('live');
   track=stream.getVideoTracks()[0];
   const caps=track.getCapabilities?track.getCapabilities():{};
   hwZoom=caps.zoom&&caps.zoom.max>1?caps.zoom:null;
@@ -372,7 +372,7 @@ async function startCam(){
 function layout(){
   const vw=video.videoWidth,vh=video.videoHeight,W=innerWidth,H=innerHeight;
   if(!vw||!vh){Object.assign(video.style,{width:W+'px',height:H+'px',left:'0px',top:'0px'});return}
-  const k=Math.max(W/vw,H/vh)*dz,w=vw*k,h=vh*k;
+  const k=(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,w=vw*k,h=vh*k;
   Object.assign(video.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:(H-h)/2+'px'});
 }
 video.addEventListener('loadedmetadata',layout);video.addEventListener('resize',layout);addEventListener('resize',()=>setTimeout(layout,50));
@@ -418,7 +418,7 @@ $('torch').onclick=async()=>{
 /* ---------- grab exactly what is inside the scan box, at the current zoom ---------- */
 function grab(maxW,full){
   const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return null;
-  const W=innerWidth,H=innerHeight,s=Math.max(W/vw,H/vh)*dz,ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  const W=innerWidth,H=innerHeight,s=(vw>vh?Math.max:Math.min)(W/vw,H/vh)*dz,ox=(W-vw*s)/2,oy=(H-vh*s)/2;
   let sx=0,sy=0,sw=vw,sh=vh;
   if(!full){const r=$('ret').getBoundingClientRect();sx=Math.max(0,(r.left-ox)/s);sy=Math.max(0,(r.top-oy)/s);sw=Math.min(vw-sx,r.width/s);sh=Math.min(vh-sy,r.height/s)}
   else{sx=Math.max(0,-ox/s);sy=Math.max(0,-oy/s);sw=Math.min(vw,W/s);sh=Math.min(vh,H/s)}
@@ -622,6 +622,7 @@ const KEY='a5091740e543112434f179dc75c352c62685265edaf3fcd5ea6ea53228d6873f';
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function boot(){
   $('lock').classList.remove('show');
+  try{$('code').value='';$('code').blur()}catch(e){}setTimeout(()=>{const l=$('lock');if(l)l.remove()},60);
   if(!navigator.standalone)setTimeout(()=>toast('Tip: Share → Add to Home Screen',3500),1500);
   if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)startCam();
   else{$('gmsg').textContent='This browser has no camera access. Open the link in Safari or Chrome.';$('gate').classList.add('show')}
@@ -629,7 +630,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b10';
+const BUILD='b11';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
