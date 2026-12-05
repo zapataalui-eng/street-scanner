@@ -242,8 +242,8 @@ for(const line of DICT.split('\n')){
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 function fuzzy(tok,map,min){if(map[tok])return map[tok];if(tok.length<min)return null;for(const k in map)if(k.length>=min&&lev(tok,k)<=1)return map[k];return null}
 function readBadge(text,conf){
-  const toks=text.toUpperCase().split(/[^A-Z0-9-]+/).map(norm).filter(t=>t.length>=2);
-  const cands=[...toks];for(let i=0;i<toks.length-1;i++)cands.push(toks[i]+toks[i+1]);
+  const all=text.toUpperCase().split(/[^A-Z0-9-]+/).map(norm).filter(Boolean),toks=all.filter(t=>t.length>=2);
+  const cands=[...toks];for(let i=0;i<all.length-1;i++)cands.push(all[i]+all[i+1]);
   for(const t of [...cands]){const a=t.replace(/[L1|]/g,'I').replace(/0/g,'O').replace(/5/g,'S').replace(/8/g,'B');if(a!==t)cands.push(a)}
   let mk=null,md=null,raw=[];
   for(const t of cands){const m=fuzzy(t,MAKES,5);if(m&&(t.length>=3||conf>60)){mk=m;raw.push(t);break}}
@@ -587,7 +587,7 @@ function show(entry){
     pages.onscroll=()=>dots.forEach((b,j)=>b.classList.toggle('on',j===at()));
   $('px').onclick=()=>$('pop').classList.remove('show');
   $('tagf').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim();if(!v)return;const b=readBadge(v,99);
-    if(b){d.make=b.make;if(b.model){d.model=b.model;applySpec(d,b,entry.at|0)}}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
+    if(b){if(b.model||b.code){const ai=b.code?byName(CODE[b.code]):Math.max(0,byName(d.base));const nd=build(ai,d.label,entry.at|0,b);nd.condition=d.condition;applySpec(nd,b,entry.at|0);nd.idBy='TAGGED';nd.badge=d.badge;nd.conf='HIGH';entry.d=nd}else d.make=b.make}else{const sp=v.split(/\s+/);d.make=sp[0];d.model=sp.slice(1).join(' ')||d.model}
     save();show(entry)};
 }
 $('pop').onclick=e=>{if(e.target===$('pop')&&!analyzing)$('pop').classList.remove('show')};
@@ -613,7 +613,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b8';
+const BUILD='b9';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
