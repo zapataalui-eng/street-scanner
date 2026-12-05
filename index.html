@@ -66,6 +66,9 @@ body.recmode #ret{border-color:rgba(255,59,48,.55)!important;transition:border-c
 body.rec #ret{border-color:rgba(255,59,48,.85)!important}
 #st{display:none!important}
 #gar{justify-self:end;margin-right:2px}
+html{background:#000}body{background:transparent!important}
+html.r90 body,html.r270 body{position:fixed;left:0;top:0;transform-origin:0 0}
+html.r90 body{transform:rotate(-90deg) translateX(-100%)}html.r270 body{transform:rotate(90deg) translateY(-100%)}
 </style></head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
@@ -387,7 +390,20 @@ async function startCam(){
   }
 }
 /* iOS home-screen apps sometimes report a viewport shorter than the screen: use the whole screen */
-function fitScreen(){window.__H=innerHeight}
+/* stay portrait: when the phone is turned sideways the whole app is turned back, like the Camera app; the camera picture stays upright */
+let ROT=0;
+function fitScreen(){
+  const h=document.documentElement,land=innerWidth>innerHeight&&matchMedia('(pointer:coarse)').matches;
+  const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(window.orientation||0);
+  ROT=land?((a===270||a===-90)?270:90):0;
+  h.classList.toggle('r90',ROT===90);h.classList.toggle('r270',ROT===270);
+  const b=document.body;if(ROT){b.style.width=innerHeight+'px';b.style.height=innerWidth+'px'}else{b.style.width='';b.style.height=''}
+  window.__H=innerHeight;
+}
+/* screen rect -> app (portrait) coordinates */
+function LR(el){const r=el.getBoundingClientRect();if(!ROT)return r;const bw=innerHeight,bh=innerWidth;
+  const p=(x,y)=>ROT===90?[bw-y,x]:[y,bh-x];const a=p(r.left,r.top),b=p(r.right,r.bottom);
+  const L=Math.min(a[0],b[0]),Rr=Math.max(a[0],b[0]),T=Math.min(a[1],b[1]),B=Math.max(a[1],b[1]);return{left:L,right:Rr,top:T,bottom:B,width:Rr-L,height:B-T}}
 function layout(){fitScreen();
   const vw=video.videoWidth,vh=video.videoHeight,W=innerWidth,H=window.__H||innerHeight;
   if(!vw||!vh){Object.assign(video.style,{width:W+'px',height:H+'px',left:'0px',top:'0px'});return}
@@ -598,7 +614,7 @@ const HINT=()=>recMode?'Hold & walk · let go to see the car':'Hold to scan · p
 function cosv(a,b){let s=0,na=0,nb=0;for(let k=0;k<a.length;k++){s+=a[k]*b[k];na+=a[k]*a[k];nb+=b[k]*b[k]}return s/Math.sqrt(na*nb||1)}
 function lum(c){const w=48,h=Math.max(8,Math.round(c.height*w/c.width)),t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);const p=x.getImageData(0,0,w,h).data;let s=0;for(let i=0;i<p.length;i+=4)s+=.299*p[i]+.587*p[i+1]+.114*p[i+2];return s/(p.length/4)}
 function newCl(){cl={sum:null,n:0,veh:0,frames:0,score:{},bestQ:0,c:null,f:null,m:null}}
-function placeUI(){const b=document.querySelector('.bar');const hr=$('hold').getBoundingClientRect(),gr=$('gar').getBoundingClientRect(),sw=$('swap');if(hr.width){const cx=(hr.right+gr.left)/2,cy=hr.top+hr.height/2,z=Math.max(36,Math.min(46,gr.left-hr.right-10));Object.assign(sw.style,{width:z+'px',height:z+'px',left:(cx-z/2)+'px',top:(cy-z/2)+'px'})}const t=document.querySelector('.top');if(t)$('recbar').style.top=(t.getBoundingClientRect().bottom+10)+'px'}
+function placeUI(){const b=document.querySelector('.bar');const hr=LR($('hold')),gr=LR($('gar')),sw=$('swap');if(hr.width){const cx=(hr.right+gr.left)/2,cy=hr.top+hr.height/2,z=Math.max(36,Math.min(46,gr.left-hr.right-10));Object.assign(sw.style,{width:z+'px',height:z+'px',left:(cx-z/2)+'px',top:(cy-z/2)+'px'})}const t=document.querySelector('.top');if(t)$('recbar').style.top=(LR(t).bottom+10)+'px'}
 function recUI(t,p,ok){const r=$('recbar');r.innerHTML='<i></i>'+esc(t);r.classList.toggle('ok',!!ok);prog(p||0)}
 function snap(c){return{sum:Float32Array.from(c.sum),n:c.n,veh:c.veh,frames:c.frames,score:JSON.parse(JSON.stringify(c.score)),c:c.c,f:c.f,m:c.m}}
 async function walkTick(){
@@ -768,7 +784,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b16';
+const BUILD='b17';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
@@ -781,7 +797,11 @@ function vpFix(){const b=document.body;b.style.display='none';void b.offsetHeigh
 try{$('code').addEventListener('blur',()=>{setTimeout(vpFix,300);setTimeout(vpFix,900)})}catch(e){}
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(vpFix,150));
 addEventListener('pageshow',()=>setTimeout(vpFix,200));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vpFix,200)});
-window.__ss={readBadge,filt,grab,applyZoom,setMode};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
+try{document.documentElement.insertBefore(video,document.body)}catch(e){}
+const _lay=layout;layout=function(){_lay();if(ROT){const bw=innerHeight,bh=innerWidth,t=document.querySelector('.top'),z=($('zooms').children.length?$('zooms'):$('hint'));const top=(t?LR(t).bottom:60)+8,bot=LR(z).top-8,mx=bw*.04;Object.assign($('ret').style,{left:mx+'px',top:top+'px',width:(bw-2*mx)+'px',height:Math.max(80,bot-top)+'px'})}};
+addEventListener('orientationchange',()=>setTimeout(()=>{layout();placeUI()},250));if(screen.orientation)screen.orientation.addEventListener('change',()=>setTimeout(()=>{layout();placeUI()},250));
+try{screen.orientation.lock('portrait').catch(()=>{})}catch(e){}
+fitScreen();window.__ss={readBadge,filt,grab,applyZoom,setMode};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
 }
 </script>
 </body>
