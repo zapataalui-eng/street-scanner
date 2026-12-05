@@ -241,6 +241,7 @@ function fuzzy(tok,map,min){if(map[tok])return map[tok];if(tok.length<min)return
 function readBadge(text,conf){
   const toks=text.toUpperCase().split(/[^A-Z0-9-]+/).map(norm).filter(t=>t.length>=2);
   const cands=[...toks];for(let i=0;i<toks.length-1;i++)cands.push(toks[i]+toks[i+1]);
+  for(const t of [...cands]){const a=t.replace(/[L1|]/g,'I').replace(/0/g,'O').replace(/5/g,'S').replace(/8/g,'B');if(a!==t)cands.push(a)}
   let mk=null,md=null,raw=[];
   for(const t of cands){const m=fuzzy(t,MAKES,5);if(m&&(t.length>=3||conf>60)){mk=m;raw.push(t);break}}
   for(const t of cands){
@@ -408,7 +409,7 @@ const fail=()=>{blip(300,.18,0,'sawtooth',.07);blip(200,.3,.16,'sawtooth',.07)};
 /* ---------- hold to scan (shape) ---------- */
 const HOLD=1600,C=276.5;
 const prog=p=>$('prog').setAttribute('stroke-dashoffset',String(C*(1-Math.min(1,p))));
-let busy=false,analyzing=false;
+let busy=false,analyzing=false,veh=0;const GEN=['grille','radiator grille','car wheel','car mirror'];
 async function loop(){
   if(!scanning)return;
   const p=(performance.now()-t0)/HOLD;prog(p);
@@ -417,7 +418,7 @@ async function loop(){
     try{
       let src=grab(320,false);if(frames%3===1)src=filt(src,'boost');if(frames%3===2)src=grab(320,true);
       const preds=await model.classify(src,8);frames++;
-      for(const x of preds){const i=archOf(x.className);if(i>=0){score[i]=score[i]||{s:0,l:x.className.split(',')[0]};score[i].s+=x.probability}}
+      for(const x of preds){const i=archOf(x.className);if(i>=0){const nm=x.className.split(',')[0].toLowerCase(),gen=GEN.includes(nm);veh+=x.probability;score[i]=score[i]||{s:0,l:x.className.split(',')[0]};score[i].s+=x.probability*(gen?.35:1)}}
       const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
       $('guess').textContent=best?A[best[0]][1]+'…':'Scanning…';
     }catch(e){}
@@ -432,7 +433,7 @@ function begin(e){
   if(!stream){startCam();return}
   if(!model){toast('Scanner still loading…');return}
   if(scanning)return;
-  scanning=true;score={};frames=0;t0=performance.now();
+  scanning=true;score={};frames=0;veh=0;t0=performance.now();
   document.body.classList.add('scanning');$('hint').textContent='Keep holding…';
   if(navigator.vibrate)navigator.vibrate(20);
   humStart();loop();
@@ -452,7 +453,7 @@ async function finish(){
   stopScanUI();analyzing=true;
   const crop=grab(1100,false),frame=grab(900,true);
   const best=Object.entries(score).sort((a,b)=>b[1].s-a[1].s)[0];
-  const avg=best?best[1].s/Math.max(1,frames):0,sharp=sharpness(crop);
+  const avg=veh/Math.max(1,frames),sharp=sharpness(crop);
   $('box').innerHTML=`<div class="shot"><img id="aimg" alt=""><span class="flt cap" id="flt">Original</span><div class="abar"><i id="abar"></i></div></div>
     <div class="hd cap"><div class="mk">Analyzing</div><div class="md" id="astep">Enhancing image…</div></div>`;
   $('pop').classList.add('show');
@@ -470,18 +471,18 @@ async function finish(){
   let ai=best?+best[0]:-1;
   if(badge&&badge.code)ai=byName(CODE[badge.code]);
   const blurry=sharp<18;
-  if(!badge&&(ai<0||avg<.1||blurry)){
+  if(!badge&&(ai<0||avg<.12||blurry)){
     const why=[];if(blurry)why.push('Image too blurry. Hold the phone steady.');
-    if(ai<0||avg<.1)why.push("Couldn't make out a vehicle shape.");
+    if(ai<0||avg<.12)why.push("Couldn't make out a vehicle shape.");
     showError(filt(frame,'bw').toDataURL('image/jpeg',.7),why);return;
   }
   if(ai<0)ai=byName('Sedan');
   const shot=frame.toDataURL('image/jpeg',.78);
   let seed=2166136261;for(let i=0;i<shot.length;i+=211)seed=Math.imul(seed^shot.charCodeAt(i),16777619);
   const d=build(ai,best?best[1].l:'—',seed,badge);
-  d.idBy=badge&&avg>=.1?'SHAPE + BADGE':badge?'BADGE':'SHAPE';
+  d.idBy=badge&&avg>=.12?'SHAPE + BADGE':badge?'BADGE':'SHAPE';
   d.badge=badge?badge.raw:(ocr?'NOT READABLE':'—');
-  d.conf=badge&&badge.model?'HIGH':avg>.35?'HIGH':avg>.12?'MEDIUM':'LOW';
+  d.conf=badge&&badge.model?'HIGH':avg>.5?'HIGH':avg>.25?'MEDIUM':'LOW';
   const entry={d,img:shot,at:Date.now()};
   garage.unshift(entry);garage=garage.slice(0,20);save();
   done();if(navigator.vibrate)navigator.vibrate([30,40,30]);
