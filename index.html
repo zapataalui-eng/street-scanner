@@ -412,8 +412,8 @@ function layout(){fitScreen();
   const k=Math.max(W/vw,H/vh)*dz,w=vw*k,h=vh*k;
   const tb=document.querySelector('.top').getBoundingClientRect().bottom,zb=H;
   const top=h<=H-tb?tb:(H-h)/2;
-  Object.assign(video.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:top+'px'});
-  window.__vo={ox:(W-w)/2,oy:top,s:k};
+  Object.assign(video.style,{width:'100%',height:'100%',left:'0px',top:'0px',objectFit:'cover',transformOrigin:'50% 50%',transform:dz>1.001?'scale('+dz+')':''});
+  window.__vo={ox:(W-w)/2,oy:(H-h)/2,s:k};
   const vis=[Math.max(0,(W-w)/2),Math.max(tb,top),Math.min(W,(W+w)/2),Math.min(zb,top+h)];
   const rt=$('ret'),mx=(vis[2]-vis[0])*.04,my=(vis[3]-vis[1])*.03;
   Object.assign(rt.style,{left:vis[0]+mx+'px',top:vis[1]+my+'px',width:(vis[2]-vis[0]-2*mx)+'px',height:(vis[3]-vis[1]-2*my)+'px',right:'auto',bottom:'auto'});
@@ -883,7 +883,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b25';
+const BUILD='b26';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
@@ -902,7 +902,9 @@ try{document.documentElement.insertBefore(video,document.body);document.document
 const _lay=layout;layout=function(){_lay();if(ROT){const bw=innerHeight,bh=innerWidth,t=document.querySelector('.top'),z=($('zooms').children.length?$('zooms'):$('hint'));const top=(t?LR(t).bottom:60)+8,bot=LR(z).top-8,mx=bw*.04;Object.assign($('ret').style,{left:mx+'px',top:top+'px',width:(bw-2*mx)+'px',height:Math.max(80,bot-top)+'px'})}};
 addEventListener('orientationchange',()=>setTimeout(()=>{layout();placeUI()},250));if(screen.orientation)screen.orientation.addEventListener('change',()=>setTimeout(()=>{layout();placeUI()},250));
 try{screen.orientation.lock('portrait').catch(()=>{})}catch(e){}
-fitScreen();window.__ss={readBadge,filt,grab,applyZoom,setMode,dbg:()=>({det,carBox})};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
+fitScreen();/* the camera always fills the whole screen; re-check twice a second in case iPhone resized it */
+setInterval(()=>{try{if(!video.videoWidth)return;if(Math.abs(video.offsetWidth-innerWidth)>3||Math.abs(video.offsetHeight-innerHeight)>3||video.style.objectFit!=='cover')layout()}catch(e){}},500);
+window.__ss={readBadge,filt,grab,applyZoom,setMode,dbg:()=>({det,carBox})};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
 }
 </script>
 </body>
