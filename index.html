@@ -536,7 +536,10 @@ function refMatch(e){
   const z=new Float32Array(C);for(let j=0;j<H;j++){const hj=h[j]*s2;if(!hj)continue;const o=j*C;for(let c=0;c<C;c++)z[c]+=hj*W2[o+c]}
   let mx=-1e9;for(let c=0;c<C;c++){z[c]+=b2[c];if(z[c]>mx)mx=z[c]}let sum=0;for(let c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);sum+=z[c]}
   const ord=[...z.keys()].sort((a,b)=>z[b]-z[a]);
-  let res={make:R.models[ord[0]][0],model:R.models[ord[0]][1],code:R.models[ord[0]][2],s:z[ord[0]]/sum,s2:z[ord[1]]/sum,alt:R.models[ord[1]][0]+' '+R.models[ord[1]][1]};
+  /* brand first: add up every model of each brand, then take that brand's best model */
+  const mk={};for(let c=0;c<C;c++){const m=R.models[c][0];mk[m]=(mk[m]||0)+z[c]/sum}
+  const bk=Object.keys(mk).sort((a,b)=>mk[b]-mk[a])[0];const bi=ord.find(c=>R.models[c][0]===bk),oi=ord.find(c=>c!==bi);
+  let res={make:R.models[bi][0],model:R.models[bi][1],code:R.models[bi][2],gen:R.models[bi][3]||'',s:z[bi]/sum,mks:mk[bk],s2:z[oi]/sum,alt:R.models[oi][0]+' '+R.models[oi][1]};
   /* your own tagged cars win when they are a near-identical match */
   const mine=myRefs();let bs=0,bm=null;
   for(const m of mine){const v=Uint8Array.from(atob(m.v),c=>c.charCodeAt(0));let s=0;for(let k=0;k<D;k++)s+=((v[k]<<24)>>24)*(e[k]/n);s/=1016;if(s>bs){bs=s;bm=m}}
@@ -700,7 +703,7 @@ async function finish(){
   if(badge&&badge.code)ai=byName(CODE[badge.code]);
   let rm=null;
   if(emb){for(const x of [ws?frame:grab(640,true),filt(crop,'boost')]){if(!x)continue;const e=embedOf(x);for(let k=0;k<e.length;k++)emb[k]+=e[k]*Math.max(1,embN)*.25}rm=refMatch(emb)}
-  const matched=!!(rm&&rm.s>=RTH&&rm.s-rm.s2>=RMG&&avg>=.06);
+  const matched=!!(rm&&avg>=.06);
   if(matched&&!(badge&&badge.model)){const mi=MAKES[norm(rm.make)];badge={make:rm.make,lux:mi?mi.lux:false,model:rm.model,code:rm.code,raw:badge?badge.raw:''};ai=byName(CODE[rm.code])}
   const blurry=sharp<18;
   if(!badge&&(ai<0||avg<.12||blurry)){
@@ -717,7 +720,7 @@ async function finish(){
   d.badge=badge?badge.raw:(ocr?'NOT READABLE':'—');
   d.conf=badge&&badge.model?'HIGH':avg>.5?'HIGH':avg>.25?'MEDIUM':'LOW';
   if(!d.badge)d.badge='NOT READABLE';
-  if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.8?'HIGH':'MEDIUM')+' · '+Math.round(rm.s*100)+'%'}
+  if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
   else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
   const entry={d,img:shot,at:Date.now()};(window.__embs=window.__embs||{})[entry.at]=emb;
   garage.unshift(entry);garage=garage.slice(0,20);save();
@@ -784,7 +787,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b17';
+const BUILD='b18';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
