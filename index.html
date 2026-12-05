@@ -51,6 +51,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gate p{font-family:system-ui,sans-serif;color:var(--mut);max-width:320px}
 .go{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-size:20px;font-weight:600;letter-spacing:.04em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#hold{transition:transform .08s}#hold:active,.scanning #hold{transform:scale(.92)}
+.pop{height:100lvh;bottom:auto;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px)}
+.box{max-height:100%}
+.pg{display:flex;flex-direction:column}.pg .rows{flex:1}
 </style>
 <style>#swap{position:fixed;z-index:7;width:46px;height:46px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-tap-highlight-color:transparent}
 #swap svg{transition:transform .45s cubic-bezier(.3,.7,.3,1)}#swap.on svg{transform:rotate(180deg)}#swap:active{background:rgba(255,255,255,.26)}
@@ -347,7 +351,7 @@ async function loadModel(){
     const IDB='indexeddb://ss-mnv2-100';
     try{model=await mobilenet.load({version:2,alpha:1.0,modelUrl:IDB})}catch(e){model=null}
     if(!model){setSt('Downloading scanner (first time only)…');model=await mobilenet.load({version:2,alpha:1.0});try{await model.model.save(IDB)}catch(e){}}
-    tf.tidy(()=>model.infer(tf.zeros([224,224,3])));
+    tf.tidy(()=>{model.infer(tf.zeros([224,224,3]));model.infer(tf.zeros([224,224,3]),true)});try{const wc=document.createElement('canvas');wc.width=wc.height=224;await model.classify(wc,3)}catch(e){}
     setSt('Ready');loadRefs();loadOCR();loadDet();setTimeout(loadClip,4000);
   }catch(e){setSt('Scanner offline');toast('Could not load scanner. Check your connection.')}
 }
@@ -582,14 +586,18 @@ const fail=()=>{blip(300,.18,0,'sawtooth',.07);blip(200,.3,.16,'sawtooth',.07)};
 const HOLD=1600,C=276.5;
 const prog=p=>$('prog').setAttribute('stroke-dashoffset',String(C*(1-Math.min(1,p))));
 let busy=false,analyzing=false,veh=0,emb=null,embN=0,RTH=.55,RMG=.15;const GEN=['grille','radiator grille','car wheel','car mirror'];
-async function loop(){
-  if(!scanning)return;
-  const p=(performance.now()-t0)/HOLD;prog(p);
-  if(model&&!busy&&video.readyState>=2){
+function loop(){
+if(!scanning)return;
+const p=(performance.now()-t0)/HOLD;prog(p);
+if(p>=1&&!busy){finish();return}
+raf=requestAnimationFrame(loop);
+if(model&&!busy&&video.readyState>=2&&p<1)scanWork();
+}
+async function scanWork(){{
     busy=true;
     try{
       let src=carCrop(320)||grab(320,false);if(frames%3===1)src=filt(src,'boost');if(frames%3===2)src=grab(320,true);
-      const preds=await model.classify(src,8);frames++;
+      const preds=await model.classify(src,8);if(!scanning)throw 0;frames++;
       if(window.__refs){const e=embedOf(src);if(!emb)emb=new Float32Array(e.length);for(let k=0;k<e.length;k++)emb[k]+=e[k];embN++;
         if(embN%3===1){const m=refMatch(emb);if(m&&m.s>.35)$('guess').textContent='Reading…'}}
       for(const x of preds){const i=archOf(x.className);if(i>=0){const nm=x.className.split(',')[0].toLowerCase(),gen=GEN.includes(nm);veh+=x.probability;score[i]=score[i]||{s:0,l:x.className.split(',')[0]};score[i].s+=x.probability*(gen?.35:1)}}
@@ -597,9 +605,7 @@ async function loop(){
       if(!window.__refs||!emb)$('guess').textContent=best?A[best[0]][1]+'…':'Scanning…';
     }catch(e){}
     busy=false;
-  }
-  if(p>=1){finish();return}
-  raf=requestAnimationFrame(loop);
+}
 }
 function begin(e){
   e.preventDefault();
@@ -760,36 +766,60 @@ function trackerFor(d){const mk=String(d.make||'');if(mk==='???')return '???';co
 function nightBoost(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.filter='brightness(2.2) contrast(1.3)';x.drawImage(src,0,0);return c}
 /* ---------- car finder: boxes the car and puts anchor points on it ---------- */
 let det=null,detBusy=false,carBox=null,carSeen=0;const anc=document.createElement('canvas');anc.id='anc';
-async function loadDet(){try{const U='indexeddb://ss-coco';try{det=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:U})}catch(e){det=await cocoSsd.load({base:'lite_mobilenet_v2'});try{await det.model.save(U)}catch(e2){}}detLoop()}catch(e){}}
+async function loadDet(){try{const U='indexeddb://ss-coco';try{det=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:U})}catch(e){det=await cocoSsd.load({base:'lite_mobilenet_v2'});try{await det.model.save(U)}catch(e2){}}try{const wc=document.createElement('canvas');wc.width=wc.height=300;await det.detect(wc)}catch(e){}detLoop()}catch(e){}}
 function carCrop(maxW,pad){const b=carBox;if(!b||performance.now()-carSeen>1500||!video.videoWidth)return null;const p=pad==null?.06:pad;
   const vw=video.videoWidth,vh=video.videoHeight;let x=b[0]-b[2]*p,y=b[1]-b[3]*p,w=b[2]*(1+2*p),h=b[3]*(1+2*p);x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);if(w<40||h<40)return null;
   const k=Math.min(2,maxW/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(video,x,y,w,h,0,0,c.width,c.height);return c}
+let tgt=null,shown=null,lastDet=0,vel=[0,0,0,0],snapF=null;
+const PTS={side:[['WHEEL',.18,.84],['WHEEL',.82,.84],['LIGHT',.04,.5],['LIGHT',.96,.5],['HANDLE',.42,.5],['HANDLE',.6,.5],['MIRROR',.3,.38],['ROOF',.5,.12],['GLASS',.5,.3]],
+front:[['LIGHT',.17,.55],['LIGHT',.83,.55],['GRILLE',.5,.68],['BADGE',.5,.58],['WHEEL',.14,.9],['WHEEL',.86,.9],['GLASS',.5,.3],['MIRROR',.05,.42],['MIRROR',.95,.42],['PLATE',.5,.84]],
+q:[['LIGHT',.1,.56],['LIGHT',.44,.58],['BADGE',.27,.6],['WHEEL',.22,.88],['WHEEL',.78,.86],['HANDLE',.62,.5],['GLASS',.5,.3],['ROOF',.56,.12],['MIRROR',.5,.4]],
+moto:[['WHEEL',.2,.82],['WHEEL',.8,.82],['TANK',.5,.35],['LIGHT',.92,.35],['SEAT',.4,.3]]};
+/* side, front/back or 3/4 view from the box shape, so the points sit where those parts really are */
+function viewOf(o,ar){if(o.class==='motorcycle')return 'moto';return ar>1.75?'side':ar<1.25?'front':'q'}
+const gcv=document.createElement('canvas'),gx=gcv.getContext('2d',{willReadFrequently:true});
+/* nudge each point onto the nearest strong edge in the real picture (wheel rims, light edges, badge) */
+function snapPts(bb,pts){try{const vw=video.videoWidth,vh=video.videoHeight,X=Math.max(0,bb[0]),Y=Math.max(0,bb[1]),BW=Math.min(vw-X,bb[2]),BH=Math.min(vh-Y,bb[3]);if(BW<20||BH<20)return null;
+const GW=72,GH=Math.max(24,Math.round(GW*BH/BW));gcv.width=GW;gcv.height=GH;gx.drawImage(video,X,Y,BW,BH,0,0,GW,GH);const d=gx.getImageData(0,0,GW,GH).data,L=new Float32Array(GW*GH);for(let i=0;i<L.length;i++)L[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+return pts.map(([n,fx,fy])=>{const cx=fx*(GW-1),cy=fy*(GH-1),R=Math.max(3,Math.round(GW*.07));let bx=cx,by=cy,bv=-1;
+for(let y=Math.max(1,Math.round(cy-R));y<=Math.min(GH-2,Math.round(cy+R));y++)for(let x=Math.max(1,Math.round(cx-R));x<=Math.min(GW-2,Math.round(cx+R));x++){const i=y*GW+x,gr=Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+GW]-L[i-GW]),dd=((x-cx)*(x-cx)+(y-cy)*(y-cy))/(R*R),v=gr*(1-.6*dd);if(v>bv){bv=v;bx=x;by=y}}
+return bv>18?[bx/(GW-1)-fx,by/(GH-1)-fy]:[0,0]})}catch(e){return null}}
 async function detLoop(){
-  if(!det)return;
-  const live=stream&&video.readyState>=2&&!document.hidden&&!$('pop').classList.contains('show');
-  if(live&&!detBusy){detBusy=true;try{
-    const r=await det.detect(video,6,.35),vo=window.__vo,W=innerWidth,H=innerHeight;let best=null,bs=0;
-    for(const o of r){if(!/^(car|truck|bus|motorcycle)$/.test(o.class))continue;const [x,y,w,h]=o.bbox;
-      const sx=vo?vo.ox+x*vo.s:x,sy=vo?vo.oy+y*vo.s:y,sw=vo?w*vo.s:w,sh=vo?h*vo.s:h;
-      const ix=Math.max(0,Math.min(W,sx+sw)-Math.max(0,sx)),iy=Math.max(0,Math.min(H,sy+sh)-Math.max(0,sy));const vis=ix*iy*(o.score);if(vis>bs){bs=vis;best={o,sx,sy,sw,sh}}}
-    if(best){carBox=best.o.bbox;carSeen=performance.now()}
-    drawAnc(best);
-  }catch(e){}detBusy=false}
-  else if(!live)drawAnc(null);
-  setTimeout(detLoop,scanning||walking?120:260);
+if(!det)return;
+const live=stream&&video.readyState>=2&&!document.hidden&&!$('pop').classList.contains('show');
+if(live&&!detBusy){detBusy=true;try{
+const r=await det.detect(video,6,.35),vo=window.__vo,W=innerWidth,H=innerHeight;let best=null,bs=0;
+for(const o of r){if(!/^(car|truck|bus|motorcycle)$/.test(o.class))continue;const [x,y,w,h]=o.bbox;
+const sx=vo?vo.ox+x*vo.s:x,sy=vo?vo.oy+y*vo.s:y,sw=vo?w*vo.s:w,sh=vo?h*vo.s:h;
+const ix=Math.max(0,Math.min(W,sx+sw)-Math.max(0,sx)),iy=Math.max(0,Math.min(H,sy+sh)-Math.max(0,sy));const vis=ix*iy*(o.score);if(vis>bs){bs=vis;best={o,sx,sy,sw,sh}}}
+const now=performance.now();
+if(best){carBox=best.o.bbox;carSeen=now;const nb=[best.sx,best.sy,best.sw,best.sh];
+if(tgt&&now-lastDet<600){const dt=Math.max(16,now-lastDet);for(let i=0;i<4;i++)vel[i]=vel[i]*.5+.5*(nb[i]-tgt.b[i])/dt}else vel=[0,0,0,0];
+const view=viewOf(best.o,best.sw/best.sh),pts=PTS[view],off=snapPts(best.o.bbox,pts);
+if(!snapF||snapF.view!==view)snapF={view,o:pts.map(()=>[0,0])};
+if(off)snapF.o=snapF.o.map((p,i)=>[p[0]*.5+off[i][0]*.5,p[1]*.5+off[i][1]*.5]);
+if(!shown||Math.abs(nb[0]-shown[0])>nb[2]*.6||Math.abs(nb[1]-shown[1])>nb[3]*.6)shown=nb.slice();
+tgt={b:nb,cls:best.o.class,score:best.o.score,pts};lastDet=now}
+}catch(e){}detBusy=false}
+setTimeout(detLoop,scanning||walking?90:40);
 }
+/* draws at the screen's full frame rate, gliding the box and points toward where the car is (and where it is heading) */
+function ancTick(){requestAnimationFrame(ancTick);try{const now=performance.now(),live=stream&&!document.hidden&&!$('pop').classList.contains('show'),age=now-lastDet;
+if(!tgt||!live||age>700){drawAnc(null);shown=null;return}
+const lead=Math.min(age,140),goal=tgt.b.map((v,i)=>v+vel[i]*lead);
+if(!shown)shown=goal.slice();else for(let i=0;i<4;i++)shown[i]+=(goal[i]-shown[i])*.35;
+drawAnc({sx:shown[0],sy:shown[1],sw:shown[2],sh:shown[3],o:{class:tgt.cls,score:tgt.score},pts:tgt.pts,off:snapF&&snapF.o,fade:age>350?Math.max(0,1-(age-350)/350):1})}catch(e){}}
+requestAnimationFrame(ancTick);
 function drawAnc(b){const W=innerWidth,H=innerHeight,dpr=Math.min(2,devicePixelRatio||1);if(anc.width!==W*dpr||anc.height!==H*dpr){anc.width=W*dpr;anc.height=H*dpr}
-  const g=anc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);if(!b)return;
-  const {sx:x,sy:y,sw:w,sh:h}=b,t=performance.now()/1000,acc='#ff8a1a',L=Math.min(w,h)*.16;
-  g.lineWidth=2.5;g.strokeStyle=acc;g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=4;
-  for(const [cx,cy,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.beginPath();g.moveTo(cx+dx*L,cy);g.lineTo(cx,cy);g.lineTo(cx,cy+dy*L);g.stroke()}
-  const truck=b.o.class!=='car'&&b.o.class!=='motorcycle';
-  const pts=b.o.class==='motorcycle'?[['WHEEL',.2,.82],['WHEEL',.8,.82],['TANK',.5,.35],['LIGHT',.92,.35],['SEAT',.4,.3]]
-    :[['WHEEL',.2,.86],['WHEEL',.8,.86],['LIGHT',.06,.5],['LIGHT',.94,.5],['HANDLE',.44,.5],['HANDLE',.62,.5],['BADGE',.5,.58],['ROOF',.5,truck?.06:.14],['GLASS',.5,.32]];
-  g.font='600 9px -apple-system,system-ui';g.textAlign='center';
-  pts.forEach(([n,fx,fy],i)=>{const px=x+w*fx,py=y+h*fy,r=3+1.5*Math.sin(t*4+i);g.fillStyle='rgba(255,138,26,.25)';g.beginPath();g.arc(px,py,r+5,0,7);g.fill();g.fillStyle=acc;g.beginPath();g.arc(px,py,Math.max(2,r),0,7);g.fill();
-    g.fillStyle='rgba(255,255,255,.85)';g.fillText(n,px,py-9)});
-  g.font='700 11px -apple-system,system-ui';g.textAlign='left';g.fillStyle=acc;g.fillText((b.o.class==='car'?'VEHICLE':b.o.class.toUpperCase())+' '+Math.round(b.o.score*100)+'%',x+4,y-6);
+const g=anc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);if(!b)return;g.globalAlpha=b.fade==null?1:b.fade;
+const {sx:x,sy:y,sw:w,sh:h}=b,t=performance.now()/1000,acc='#ff8a1a',L=Math.min(w,h)*.16;
+g.lineWidth=2.5;g.strokeStyle=acc;g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=4;
+for(const [cx,cy,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){g.beginPath();g.moveTo(cx+dx*L,cy);g.lineTo(cx,cy);g.lineTo(cx,cy+dy*L);g.stroke()}
+const pts=b.pts||PTS.side;
+g.font='600 9px -apple-system,system-ui';g.textAlign='center';
+pts.forEach(([n,fx,fy],i)=>{const o=(b.off&&b.off[i])||[0,0],px=x+w*(fx+o[0]),py=y+h*(fy+o[1]),r=3+1.5*Math.sin(t*4+i);g.fillStyle='rgba(255,138,26,.25)';g.beginPath();g.arc(px,py,r+5,0,7);g.fill();g.fillStyle=acc;g.beginPath();g.arc(px,py,Math.max(2,r),0,7);g.fill();
+g.fillStyle='rgba(255,255,255,.85)';g.fillText(n,px,py-9)});
+g.font='700 11px -apple-system,system-ui';g.textAlign='left';g.fillStyle=acc;g.fillText((b.o.class==='car'?'VEHICLE':b.o.class.toUpperCase())+' '+Math.round(b.o.score*100)+'%',x+4,y-6);g.globalAlpha=1;
 }
 /* ---------- deep car matcher (CLIP): runs once per scan, knows thousands of car generations ---------- */
 let clipT=null,clipP=null,clipV=null;
@@ -884,7 +914,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b30';
+const BUILD='b31';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
