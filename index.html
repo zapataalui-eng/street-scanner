@@ -264,6 +264,9 @@ for(const line of DICT.split('\n')){
 }
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 function fuzzy(tok,map,min){if(map[tok])return map[tok];if(tok.length<min)return null;for(const k in map)if(k.length>=min&&lev(tok,k)<=1)return map[k];return null}
+const TNSKIP=/^(SPORT|SPORTS|LIMITED|HYBRID|TOURING|BASE|PREMIUM|CLASSIC|CUSTOM|SPECIAL|DELUXE|SUPER|TURBO|ELECTRIC|COUPE|SEDAN|WAGON|ESTATE|CABRIO|CONVERTIBLE|CROSS|PLUS|MAX|PRO|ONE|CITY|STAR|SPACE|SPIRIT|ROYAL|PRINCE|CAR|CARS|TRUCK|VAN|BUS|TAXI|POLICE|TEXAS)$/;
+let TNIDX=null;function tnIndex(){const R=window.__clipR;if(!R||!R.tn)return null;if(TNIDX)return TNIDX;const m={},cnt={};for(const n of R.tn){const sp=n.indexOf(' '),mk=n.slice(0,sp),md=n.slice(sp+1);const k=md.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g,'');if(k.length<3||/^\d+$/.test(k)||TNSKIP.test(k))continue;(cnt[k]=cnt[k]||new Set()).add(mk);m[k]={make:mk,model:md}}for(const k in cnt)if(cnt[k].size>1)delete m[k];TNIDX=m;return m}
+function tnMatch(text){const idx=tnIndex();if(!idx)return null;const all=String(text).toUpperCase().normalize('NFD').split(/[^A-Z0-9]+/).filter(Boolean);const c=[...all];for(let i=0;i<all.length-1;i++)c.push(all[i]+all[i+1]);for(const x of c.sort((a,b)=>b.length-a.length)){if(idx[x])return Object.assign({raw:x},idx[x]);if(x.length>=5)for(const k in idx)if(k.length>=5&&lev(x,k)<=1)return Object.assign({raw:x},idx[k])}return null}
 function readBadge(text,conf){
   const all=text.toUpperCase().split(/[^A-Z0-9-]+/).map(norm).filter(Boolean),toks=all.filter(t=>t.length>=2);
   const cands=[...toks];for(let i=0;i<all.length-1;i++)cands.push(all[i]+all[i+1]);
@@ -702,12 +705,20 @@ async function finish(){
   stage(crop,'Original',8,'Enhancing image…');await sleep(250);
   let badge=null;
   if(ocr){
-    const runs=(lum(crop)<70?[['night','Night boost'],['raw','Original'],['deglare','Glare removed'],['bin','High contrast']]:[['raw','Original'],['deglare','Glare removed'],['bin','High contrast']]);
-    for(let i=0;i<runs.length&&!(badge&&badge.model);i++){
-      const v=runs[i][0]==='raw'?crop:runs[i][0]==='night'?nightBoost(crop):filt(crop,runs[i][0]);stage(v,runs[i][1],20+i*25,'Reading badges…');
-      try{const r=await Promise.race([ocr.recognize(v),sleep(4500).then(()=>null)]);if(r&&r.data){const b=readBadge(r.data.text,r.data.confidence);if(b&&(!badge||b.model))badge=b}}catch(e){}
-    }
-  }else{stage(crop,'Original',50,'Badge reader still loading…');await sleep(400)}
+/* text finder: read the whole car, then zoomed high-contrast strips where badges sit (left, right, center), normal and inverted for chrome letters */
+const base=lum(crop)<70?nightBoost(crop):crop;
+const tile=(x0,y0,x1,y1,inv)=>{const w=base.width*(x1-x0),h=base.height*(y1-y0),k=Math.min(3,1500/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.7)'+(inv?' invert(1)':'');g.imageSmoothingQuality='high';g.drawImage(base,x0*base.width,y0*base.height,w,h,0,0,c.width,c.height);return c};
+const runs=[[base,'Original'],[tile(0,.3,.55,.95),'Text scan · left'],[tile(.45,.3,1,.95),'Text scan · right'],[tile(.2,.15,.8,.75),'Text scan · center'],[tile(0,.3,.55,.95,1),'Text scan · left, inverted'],[tile(.45,.3,1,.95,1),'Text scan · right, inverted'],[filt(crop,'deglare'),'Glare removed']];
+const t0=performance.now(),seen=[];
+for(let i=0;i<runs.length&&!(badge&&badge.model)&&performance.now()-t0<10000;i++){stage(runs[i][0],runs[i][1],12+i*12,'Finding text on the car…');
+try{const r=await Promise.race([ocr.recognize(runs[i][0]),sleep(3200).then(()=>null)]);if(r&&r.data){
+/* keep only words the reader is sure about, and skip license-plate / phone / web text */
+const words=(r.data.words||[]).filter(w=>w.confidence>=58).map(w=>w.text).filter(x=>!/\d{3,}/.test(x)&&!/(www|\.com|dealer|auto)/i.test(x)&&x.length<=14);const txt=words.join(' ');if(txt.trim())seen.push(txt);
+let b=readBadge(txt,r.data.confidence);const t2=tnMatch(txt);if(t2&&!(b&&b.model)){const mi=MAKES[norm(t2.make)];b={make:t2.make,lux:mi?mi.lux:false,model:t2.model,code:null,raw:t2.raw}}
+if(b&&(!badge||b.model))badge=b}}catch(e){}
+}
+window.__ocrText=seen.join(' ').replace(/\s+/g,' ').trim().slice(0,60);
+}else{stage(crop,'Original',50,'Badge reader still loading…');await sleep(400)}
   stage(filt(crop,'boost'),'Enhanced',95,'Matching shape…');await sleep(250);
   analyzing=false;
   let ai=best?+best[0]:-1;
@@ -719,6 +730,8 @@ async function finish(){
       try{const z=clipZ(await clipEmbed(vs[i].c));if(!zs)zs=new Float32Array(z.length);if(window.__clipR.lastSim){if(!window.__simAcc||window.__simAcc.length!==z.length)window.__simAcc=new Float32Array(z.length);if(!nv)window.__simAcc.fill(0);for(let k=0;k<z.length;k++)window.__simAcc[k]+=window.__clipR.lastSim[k]}for(let k=0;k<z.length;k++)zs[k]+=Math.log(z[k]+1e-12);nv++}catch(err){}}
     if(nv){{let mx=-1e9;for(let k=0;k<zs.length;k++){zs[k]/=nv;if(zs[k]>mx)mx=zs[k]}let u=0;for(let k=0;k<zs.length;k++){zs[k]=Math.exp(zs[k]-mx);u+=zs[k]}for(let k=0;k<zs.length;k++)zs[k]/=u}if(clipLV&&window.__clipR&&window.__clipR.TEL){try{stage(crop,'Large model',99,'Double-checking with the big model…');const R=window.__clipR,TE=R.TEL,NT=R.tn.length,DL=768;const ls=[await clipLEmbed(crop),await clipLEmbed(tightCrop(crop,.82))];const e=new Float32Array(DL);ls.forEach(v=>{for(let k=0;k<DL;k++)e[k]+=v[k]});let en=0;for(let k=0;k<DL;k++)en+=e[k]*e[k];en=Math.sqrt(en)||1;for(let k=0;k<DL;k++)e[k]/=en;
 const a=new Float32Array(NT);let mx=-1e9;for(let j=0;j<NT;j++){let d=0;const o=j*DL;for(let k=0;k<DL;k++)d+=e[k]*TE[o+k];a[j]=d/127*100+R.tlp[j];if(a[j]>mx)mx=a[j]}let u=0;for(let j=0;j<NT;j++){a[j]=Math.exp(a[j]-mx);u+=a[j]}let w=0;for(let c=0;c<zs.length;c++){zs[c]*=a[R.tcn[c]]/u/R.tsh[R.tcn[c]]+1e-12;w+=zs[c]}for(let c=0;c<zs.length;c++)zs[c]/=w}catch(err){}}
+if(badge&&badge.make&&!(badge.model&&!badge.rmb)){const R=window.__clipR;let bp=0;const bm=String(badge.make).toLowerCase();for(let c=0;c<zs.length;c++)if(String(R.models[c][0]).toLowerCase()===bm)bp+=zs[c];if(bp<.04)badge=null}
+if(badge&&badge.model&&!badge.rmb){const R=window.__clipR;let bp=0;const bm=String(badge.make).toLowerCase();for(let c=0;c<zs.length;c++)if(String(R.models[c][0]).toLowerCase()===bm)bp+=zs[c];if(bp<.005)badge=null}
 cm=clipMatch(null,badge&&badge.make?badge.make:null,zs);if(cm){cm.views=nv;if(window.__simAcc&&cm.idx!=null)cm.sim=window.__simAcc[cm.idx]/nv}}}
   if(cm)rm=cm;
   const brand=badge&&badge.make?badge.make:(rm&&rm.mks>=(rm.clip?.5:.85)?rm.make:null);
@@ -737,7 +750,7 @@ cm=clipMatch(null,badge&&badge.make?badge.make:null,zs);if(cm){cm.views=nv;if(wi
   const d=build(ai,best?best[1].l:'—',seed,badge);
   d.color=bodyColor(crop);
   d.idBy=badge&&avg>=.12?'BODY + BADGE':badge?'BADGE':'BODY';
-  d.badge=badge?badge.raw:(ocr?'NOT READABLE':'—');
+  d.badge=badge?badge.raw:(window.__ocrText?'"'+window.__ocrText+'" (no match)':(ocr?'NO TEXT FOUND':'—'));
   d.conf=badge&&badge.model?'HIGH':avg>.5?'HIGH':avg>.25?'MEDIUM':'LOW';
   if(!d.badge)d.badge='NOT READABLE';
   if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
@@ -926,7 +939,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b34';
+const BUILD='b35';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
