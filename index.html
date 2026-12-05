@@ -733,7 +733,7 @@ async function finish(){
   if(!d.badge)d.badge='NOT READABLE';
   if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
   else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
-  if(!noBrand&&rm&&rm.clip&&rm.s<.8&&!(badge&&badge.model)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
+  if(!noBrand&&rm&&rm.clip&&rm.s<.7&&!(badge&&badge.model)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
   if(cm&&cm.views>1)d.idBy=(d.idBy||'BODY')+' · '+cm.views+' ANGLES';
   if(noBrand){d.make='???';d.model='???';d.alt=rm.make+' '+rm.model+'?';d.idBy='BODY ONLY · BADGE NOT READ';d.conf='LOW · logo not readable'}
   if(rm&&!d.gen)d.gen=rm.gen||'';if(rm&&rm.yr&&d.make!=='???')d.era=rm.yr[0]===rm.yr[1]?String(rm.yr[0]):rm.yr[0]+'–'+rm.yr[1];d.access=accessFor(d);d.tracker=trackerFor(d);const entry={d,img:shot,at:Date.now()};(window.__embs=window.__embs||{})[entry.at]=emb;
@@ -804,14 +804,14 @@ async function loadClip(){if(clipV)return;const mode=clipModeNow();if(mode==='of
   if(!clipV)clipV=await T.CLIPVisionModelWithProjection.from_pretrained(id,{dtype:'q8',progress_callback:pr});
   localStorage.removeItem('clipPending');hideDl();await loadClipClf()}catch(e){try{localStorage.removeItem('clipPending')}catch(x){}clipV=null;hideDl()}}
 async function loadClipClf(){try{const meta=await (await fetch('clipclf.json',{cache:'no-cache'})).json();const buf=new Int8Array(await (await fetch('clipclf.bin',{cache:'no-cache'})).arrayBuffer());
-  const D=meta.dim,H=meta.hid,C=meta.models.length;window.__clipR={D,H,C,scale:meta.scale,models:meta.models,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)}}catch(e){}}
+  const D=meta.dim,H=meta.hid,C=meta.models.length;window.__clipR={D,H,C,scale:meta.scale,models:meta.models,prior:meta.prior?Float32Array.from(meta.prior):null,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)}}catch(e){}}
 async function clipEmbed(cv){try{localStorage.setItem('clipPending',localStorage.getItem('clipMode')||'webgpu')}catch(e){}try{return await clipEmbed0(cv)}finally{try{localStorage.removeItem('clipPending')}catch(e){}}}
 async function clipEmbed0(cv){const g=cv.getContext('2d');const d=g.getImageData(0,0,cv.width,cv.height);const im=new clipT.RawImage(new Uint8ClampedArray(d.data),cv.width,cv.height,4);
   const {image_embeds}=await clipV(await clipP(im));const v=image_embeds.data;let n=0;for(const x of v)n+=x*x;n=Math.sqrt(n)||1;return Float32Array.from(v,x=>x/n)}
 function clipZ(e){const R=window.__clipR;const {D,H,C,W1,W2,b1,b2,s1,s2,scale}=R;
   const h=new Float32Array(H);for(let k=0;k<D;k++){const xk=e[k]*scale*s1;if(!xk)continue;const o=k*H;for(let j=0;j<H;j++)h[j]+=xk*W1[o+j]}for(let j=0;j<H;j++){h[j]+=b1[j];if(h[j]<0)h[j]=0}
   const z=new Float32Array(C);for(let j=0;j<H;j++){const hj=h[j]*s2;if(!hj)continue;const o=j*C;for(let c=0;c<C;c++)z[c]+=hj*W2[o+c]}
-  let mx=-1e9;for(let c=0;c<C;c++){z[c]+=b2[c];if(z[c]>mx)mx=z[c]}let t=0;for(let c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);t+=z[c]}for(let c=0;c<C;c++)z[c]/=t;return z}
+  let mx=-1e9;for(let c=0;c<C;c++){z[c]+=b2[c];if(z[c]>mx)mx=z[c]}let t=0;for(let c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);t+=z[c]}for(let c=0;c<C;c++)z[c]/=t;if(R.prior){let u=0;for(let c=0;c<C;c++){z[c]*=R.prior[c];u+=z[c]}for(let c=0;c<C;c++)z[c]/=u}return z}
 function clipMatch(e,onlyMk,zIn){const R=window.__clipR;if(!R||!(e||zIn))return null;const C=R.C;const z=zIn||clipZ(e);
   const bs={};for(let c=0;c<C;c++){const b=R.models[c][0];bs[b]=(bs[b]||0)+z[c]}
   let bk=Object.keys(bs).sort((a,b)=>bs[b]-bs[a])[0];if(onlyMk){const f=Object.keys(bs).find(m=>m.toLowerCase()===String(onlyMk).toLowerCase());if(!f)return{make:onlyMk,model:'???',code:'C',gen:'',yr:null,s:0,mks:0,s2:0,alt:'',clip:1};bk=f}
@@ -879,7 +879,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b22';
+const BUILD='b23';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
