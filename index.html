@@ -718,7 +718,7 @@ async function finish(){
       try{const z=clipZ(await clipEmbed(vs[i].c));if(!zs)zs=new Float32Array(z.length);if(window.__clipR.lastSim){if(!window.__simAcc||window.__simAcc.length!==z.length)window.__simAcc=new Float32Array(z.length);if(!nv)window.__simAcc.fill(0);for(let k=0;k<z.length;k++)window.__simAcc[k]+=window.__clipR.lastSim[k]}for(let k=0;k<z.length;k++)zs[k]+=Math.log(z[k]+1e-12);nv++}catch(err){}}
     if(nv){{let mx=-1e9;for(let k=0;k<zs.length;k++){zs[k]/=nv;if(zs[k]>mx)mx=zs[k]}let u=0;for(let k=0;k<zs.length;k++){zs[k]=Math.exp(zs[k]-mx);u+=zs[k]}for(let k=0;k<zs.length;k++)zs[k]/=u}cm=clipMatch(null,badge&&badge.make?badge.make:null,zs);if(cm){cm.views=nv;if(window.__simAcc&&cm.idx!=null)cm.sim=window.__simAcc[cm.idx]/nv}}}
   if(cm)rm=cm;
-  const brand=badge&&badge.make?badge.make:(rm&&rm.mks>=(rm.clip?.65:.85)&&!(rm.clip&&rm.sim!=null&&rm.sim<.78)?rm.make:null);
+  const brand=badge&&badge.make?badge.make:(rm&&rm.mks>=(rm.clip?.5:.85)?rm.make:null);
   if(!cm&&emb&&badge&&badge.make){const r2=refMatch(emb,badge.make);if(r2)rm=r2}
   const matched=!!(rm&&avg>=.06&&brand),noBrand=!!(rm&&avg>=.06&&!brand);
   if(matched&&!(badge&&badge.model)){const mi=MAKES[norm(rm.make)];badge={make:rm.make,lux:mi?mi.lux:false,model:rm.model,code:rm.code,raw:badge?badge.raw:'',rmb:1};ai=byName(CODE[rm.code])}
@@ -739,7 +739,7 @@ async function finish(){
   if(!d.badge)d.badge='NOT READABLE';
   if(matched){d.idBy=(d.badge!=='NOT READABLE'&&d.badge!=='—'?'BADGE + ':'')+'BODY MATCH';d.conf=(rm.s>=.7?'HIGH':rm.s>=.4?'MEDIUM':'LOW')+' · '+Math.round(rm.s*100)+'%'}
   else if(rm&&rm.s>=.2&&avg>=.06)d.alt=rm.make+' '+rm.model+'?';
-  if(!noBrand&&rm&&rm.clip&&rm.s<.55&&!(badge&&badge.model&&!badge.rmb)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
+  if(!noBrand&&rm&&rm.clip&&rm.s<.4&&!(badge&&badge.model&&!badge.rmb)){d.alt=rm.make+' '+rm.model+'?';d.model='???';d.conf='MEDIUM · brand only'}
   if(cm&&cm.opts)d.opts=cm.opts.map(([n,p])=>n+' '+Math.round(p*100)+'%').join(' · ');
   if(cm&&cm.views>1&&ws)d.idBy=(d.idBy||'BODY')+' · '+cm.views+' ANGLES';
   if(noBrand){d.make='???';d.model='???';d.alt=rm.make+' '+rm.model+'?';d.idBy='BODY ONLY · BADGE NOT READ';d.conf='LOW · logo not readable'}
@@ -835,7 +835,7 @@ async function loadClip(){if(clipV)return;const mode=clipModeNow();if(mode==='of
   if(!clipV)clipV=await T.CLIPVisionModelWithProjection.from_pretrained(id,{dtype:'q8',progress_callback:pr});
   localStorage.removeItem('clipPending');hideDl();await loadClipClf()}catch(e){try{localStorage.removeItem('clipPending')}catch(x){}clipV=null;hideDl()}}
 async function loadClipClf(){try{const meta=await (await fetch('clipclf.json',{cache:'no-cache'})).json();const buf=new Int8Array(await (await fetch('clipclf.bin',{cache:'no-cache'})).arrayBuffer());
-  const D=meta.dim,H=meta.hid,C=meta.models.length;window.__clipR={D,H,C,scale:meta.scale,models:meta.models,prior:meta.prior?Float32Array.from(meta.prior):null,PK:meta.pk||0,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)};if(meta.proto){try{const parts=[];for(let i=1;i<=(meta.pparts||1);i++)parts.push(new Uint8Array(await (await fetch(i===1?'clipproto.bin':'clipproto'+i+'.bin',{cache:'no-cache'})).arrayBuffer()));let n=0;parts.forEach(p=>n+=p.length);const all=new Int8Array(n);let o=0;parts.forEach(p=>{all.set(new Int8Array(p.buffer,p.byteOffset,p.length),o);o+=p.length});window.__clipR.P=all}catch(e){}}}catch(e){}}
+  const D=meta.dim,H=meta.hid,C=meta.models.length;window.__clipR={D,H,C,scale:meta.scale,models:meta.models,prior:meta.prior?Float32Array.from(meta.prior):null,PK:meta.pk||0,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)};if(meta.proto){try{const parts=[];for(let i=1;i<=(meta.pparts||1);i++)parts.push(new Uint8Array(await (await fetch(i===1?'clipproto.bin':'clipproto'+i+'.bin',{cache:'no-cache'})).arrayBuffer()));let n=0;parts.forEach(p=>n+=p.length);const all=new Int8Array(n);let o=0;parts.forEach(p=>{all.set(new Int8Array(p.buffer,p.byteOffset,p.length),o);o+=p.length});window.__clipR.P=all}catch(e){}}if(meta.tx){try{const R=window.__clipR;R.TE=new Int8Array(await (await fetch('cliptext.bin',{cache:'no-cache'})).arrayBuffer());R.tn=meta.tn;R.tcn=Int32Array.from(meta.tcn);const NT=R.tn.length;R.tsh=new Float32Array(NT);for(let c=0;c<R.C;c++)R.tsh[R.tcn[c]]++;R.tlp=new Float32Array(NT);const np=new Float32Array(NT);for(let c=0;c<R.C;c++)np[R.tcn[c]]=Math.max(np[R.tcn[c]],R.prior?R.prior[c]:1);for(let j=0;j<NT;j++)R.tlp[j]=Math.log(np[j]||1e-6)}catch(e){}}}catch(e){}}
 async function clipEmbed(cv){try{localStorage.setItem('clipPending',localStorage.getItem('clipMode')||'webgpu')}catch(e){}try{return await clipEmbed0(cv)}finally{try{localStorage.removeItem('clipPending')}catch(e){}}}
 async function clipEmbed0(cv){const g=cv.getContext('2d');const d=g.getImageData(0,0,cv.width,cv.height);const im=new clipT.RawImage(new Uint8ClampedArray(d.data),cv.width,cv.height,4);
   const {image_embeds}=await clipV(await clipP(im));const v=image_embeds.data;let n=0;for(const x of v)n+=x*x;n=Math.sqrt(n)||1;return Float32Array.from(v,x=>x/n)}
@@ -845,7 +845,10 @@ function clipZ(e){const R=window.__clipR;const {D,H,C,W1,W2,b1,b2,s1,s2,scale}=R
   let mx=-1e9;for(let c=0;c<C;c++){z[c]+=b2[c];if(z[c]>mx)mx=z[c]}let t=0;for(let c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);t+=z[c]}for(let c=0;c<C;c++)z[c]/=t;
   /* check against the stored reference shapes of every car too, and only trust what both agree on */
   if(R.P){const P=R.P,PK=R.PK,q=new Float32Array(C);if(!R.lastSim||R.lastSim.length!==C)R.lastSim=new Float32Array(C);let mx2=-1e9;for(let c=0;c<C;c++){let best=-9;for(let p=0;p<PK;p++){const o=(c*PK+p)*D;let d=0;for(let k=0;k<D;k++)d+=e[k]*P[o+k];if(d>best)best=d}R.lastSim[c]=best/127;q[c]=best/127*40;if(q[c]>mx2)mx2=q[c]}let u=0;for(let c=0;c<C;c++){q[c]=Math.exp(q[c]-mx2);u+=q[c]}let w=0;for(let c=0;c<C;c++){z[c]=Math.sqrt(z[c]*q[c]/u);w+=z[c]}for(let c=0;c<C;c++)z[c]/=w}
-  if(R.prior){let u=0;for(let c=0;c<C;c++){z[c]*=R.prior[c];u+=z[c]}for(let c=0;c<C;c++)z[c]/=u}return z}
+  if(R.prior){let u=0;for(let c=0;c<C;c++){z[c]*=R.prior[c];u+=z[c]}for(let c=0;c<C;c++)z[c]/=u}
+/* also ask the model which car NAME fits the picture best (it knows car names in plain English) and blend that in */
+if(R.TE){const TE=R.TE,NT=R.tn.length,a=new Float32Array(NT);let mx=-1e9;for(let j=0;j<NT;j++){let d=0;const o=j*D;for(let k=0;k<D;k++)d+=e[k]*TE[o+k];a[j]=d/127*100+R.tlp[j];if(a[j]>mx)mx=a[j]}let u=0;for(let j=0;j<NT;j++){a[j]=Math.exp(a[j]-mx);u+=a[j]}let w=0;for(let c=0;c<C;c++){z[c]*=Math.pow(a[R.tcn[c]]/u/R.tsh[R.tcn[c]]+1e-12,.5);w+=z[c]}for(let c=0;c<C;c++)z[c]/=w}
+return z}
 function clipMatch(e,onlyMk,zIn){const R=window.__clipR;if(!R||!(e||zIn))return null;const C=R.C;const z=zIn||clipZ(e);
   const bs={};for(let c=0;c<C;c++){const b=R.models[c][0];bs[b]=(bs[b]||0)+z[c]}
   let bk=Object.keys(bs).sort((a,b)=>bs[b]-bs[a])[0];if(onlyMk){const f=Object.keys(bs).find(m=>m.toLowerCase()===String(onlyMk).toLowerCase());if(!f)return{make:onlyMk,model:'???',code:'C',gen:'',yr:null,s:0,mks:0,s2:0,alt:'',clip:1};bk=f}
@@ -914,7 +917,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b31';
+const BUILD='b32';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
