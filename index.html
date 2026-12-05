@@ -65,7 +65,6 @@ body.rec #recbar{display:flex}#recbar i{flex:none;width:9px;height:9px;border-ra
 body.recmode #ret{border-color:rgba(255,59,48,.55)!important;transition:border-color .3s}
 body.rec #ret{border-color:rgba(255,59,48,.85)!important}
 #st{display:none!important}
-.bar{bottom:calc(-1 * var(--gap,0px))!important}#hint,#zooms{translate:0 var(--gap,0px)}
 #gar{justify-self:end;margin-right:2px}
 </style></head>
 <body>
@@ -388,7 +387,7 @@ async function startCam(){
   }
 }
 /* iOS home-screen apps sometimes report a viewport shorter than the screen: use the whole screen */
-function fitScreen(){const sh=(navigator.standalone&&innerWidth<innerHeight)?Math.max(innerHeight,screen.height):innerHeight;document.documentElement.style.setProperty('--gap',Math.max(0,sh-innerHeight)+'px');window.__H=sh}
+function fitScreen(){window.__H=innerHeight}
 function layout(){fitScreen();
   const vw=video.videoWidth,vh=video.videoHeight,W=innerWidth,H=window.__H||innerHeight;
   if(!vw||!vh){Object.assign(video.style,{width:W+'px',height:H+'px',left:'0px',top:'0px'});return}
@@ -769,7 +768,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b15';
+const BUILD='b16';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
@@ -777,6 +776,11 @@ if(IPHONE)loadModel();
 else{$('lock').classList.remove('show');$('gmsg').textContent='WAiNK is made for iPhone. Open this link in Safari on your iPhone.';$('start').hidden=true;$('gate').classList.add('show')}
 let unlocked=false;try{unlocked=localStorage.getItem('ss_unlock')===KEY}catch(e){}
 if(IPHONE){if(unlocked)boot();else $('code').focus();}
+/* iOS home-screen bug: after the keyboard closes the screen stays ~60pt short with a black band at the bottom. Re-laying out the page fixes it. */
+function vpFix(){const b=document.body;b.style.display='none';void b.offsetHeight;b.style.display='';setTimeout(()=>{try{layout();placeUI()}catch(e){}},80)}
+try{$('code').addEventListener('blur',()=>{setTimeout(vpFix,300);setTimeout(vpFix,900)})}catch(e){}
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(vpFix,150));
+addEventListener('pageshow',()=>setTimeout(vpFix,200));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(vpFix,200)});
 window.__ss={readBadge,filt,grab,applyZoom,setMode};$('swap').onclick=()=>setMode(!recMode);placeUI();addEventListener('resize',()=>setTimeout(placeUI,60));
 }
 </script>
