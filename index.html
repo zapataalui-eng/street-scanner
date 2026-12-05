@@ -431,9 +431,10 @@ var VIRT=false;const _az=applyZoom;
 applyZoom=async function(z){
   if(!VIRT)return _az(z);
   z=Math.max(.5,Math.min(15,z));zoom=z;onUltra=false;
-  let hw=Math.min(hwZoom.max,Math.max(hwZoom.min,z*2));
+  /* match the iPhone Camera app: its 1x shows the full sensor width; a tall full-screen view crops the sides, so zoom the lens out by that crop */
+const f=Math.min(1,Math.min(innerWidth,innerHeight)/(.75*Math.max(innerWidth,innerHeight)));let hw=Math.min(hwZoom.max,Math.max(hwZoom.min,z*2*f));
   try{await track.applyConstraints({advanced:[{zoom:hw}]})}catch(e){hw=1}
-  dz=Math.max(1,z*2/hw);layout();
+  dz=Math.max(1,z*2*f/hw);layout();
   [...$('zooms').children].forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.z-z)<.05));
 };
 async function applyZoom(z){
@@ -925,7 +926,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b33';
+const BUILD='b34';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
