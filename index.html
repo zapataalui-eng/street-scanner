@@ -346,7 +346,7 @@ function loadOCR(){
 /* ---------- camera + zoom ---------- */
 async function openStream(id){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  const v=id?{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
+  const v=id?{deviceId:{exact:id},facingMode:{exact:'environment'},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
   stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
   video.srcObject=stream;await video.play();layout();video.classList.add('live');
   track=stream.getVideoTracks()[0];
@@ -361,6 +361,7 @@ async function startCam(){
     try{
       const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
       const u=devs.find(d=>/ultra ?wide/i.test(d.label)&&/back|rear|environment/i.test(d.label)&&!/front|user|face/i.test(d.label));
+      if(u&&u.deviceId!==mainId)ultraId=u.deviceId;
     }catch(e){}
     $('gate').classList.remove('show');buildZooms();applyZoom(1);
   }catch(e){
@@ -376,15 +377,18 @@ function layout(){
 }
 video.addEventListener('loadedmetadata',layout);video.addEventListener('resize',layout);addEventListener('resize',()=>setTimeout(layout,50));
 function buildZooms(){
-  const steps=[1,2,5];
+  const steps=(ultraId?[.5]:[]).concat([1,2,5]);
   $('zooms').innerHTML=steps.map(z=>`<button data-z="${z}">${z===.5?'.5':z}×</button>`).join('');
 }
 async function applyZoom(z){
   z=Math.max(ultraId?.5:1,Math.min(10,z));
-  const wantUltra=z<1&&ultraId;
-  if(wantUltra!==onUltra){try{await openStream(wantUltra?ultraId:mainId);onUltra=!!wantUltra}catch(e){toast('Could not switch lens')}
-    const fm=track&&track.getSettings?track.getSettings().facingMode:'';
-    if(onUltra&&fm==='user'){ultraId=null;onUltra=false;try{await openStream(mainId)}catch(e){}buildZooms();toast('0.5× lens not available');z=1}}
+  const wantUltra=!!(z<1&&ultraId);
+  if(wantUltra!==onUltra){
+    let ok=false;
+    try{await openStream(wantUltra?ultraId:mainId);const fm=track&&track.getSettings?track.getSettings().facingMode:'';ok=!wantUltra||fm==='environment'}catch(e){ok=false}
+    if(ok)onUltra=wantUltra;
+    else{onUltra=false;try{await openStream(mainId)}catch(e){}if(wantUltra){ultraId=null;buildZooms();toast('0.5× not available on this phone');z=1}}
+  }
   zoom=z;
   const eff=onUltra?1:z;let hw=1;
   if(hwZoom&&!onUltra){hw=Math.min(hwZoom.max,Math.max(hwZoom.min,eff));try{await track.applyConstraints({advanced:[{zoom:hw}]})}catch(e){hw=1}}
@@ -447,6 +451,17 @@ function filt(src,mode){
     for(let i=0;i<n;i++){let v=g[i];if(mode==='bin')v=v>th?255:0;if(mode==='inv')v=v>th?0:255;p[i*4]=p[i*4+1]=p[i*4+2]=v}
   }
   x.putImageData(d,0,0);return c;
+}
+function bodyColor(src){
+  const w=80,h=Math.max(8,Math.round(src.height*w/src.width)),c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);const p=x.getImageData(0,0,w,h).data,cnt={};
+  for(let y=Math.floor(h*.3);y<h*.8;y++)for(let X=Math.floor(w*.15);X<w*.85;X++){
+    const i=(y*w+X)*4,r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s2=mx?(mx-mn)/mx:0;let n;
+    if(s2<.18||mx-mn<25)n=v<.2?'BLACK':v<.45?'GRAY':v<.78?'SILVER':'WHITE';
+    else{let hh=mx===r?((g-b)/(mx-mn))%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;hh*=60;if(hh<0)hh+=360;
+      n=v<.2?'BLACK':(hh<15||hh>=330)?'RED':hh<40?(v<.55?'BROWN':'ORANGE'):hh<65?'YELLOW':hh<165?'GREEN':hh<255?'BLUE':'PURPLE'}
+    cnt[n]=(cnt[n]||0)+1}
+  const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:'—';
 }
 function sharpness(src){
   const w=160,h=Math.max(8,Math.round(src.height*w/src.width)),c=document.createElement('canvas');c.width=w;c.height=h;
@@ -546,7 +561,8 @@ async function finish(){
   const shot=frame.toDataURL('image/jpeg',.78);
   let seed=2166136261;for(let i=0;i<shot.length;i+=211)seed=Math.imul(seed^shot.charCodeAt(i),16777619);
   const d=build(ai,best?best[1].l:'—',seed,badge);
-  d.idBy=badge&&avg>=.12?'SHAPE + BADGE':badge?'BADGE':'SHAPE';
+  d.color=bodyColor(crop);
+  d.idBy=badge&&avg>=.12?'BODY + BADGE':badge?'BADGE':'BODY';
   d.badge=badge?badge.raw:(ocr?'NOT READABLE':'—');
   d.conf=badge&&badge.model?'HIGH':avg>.5?'HIGH':avg>.25?'MEDIUM':'LOW';
   const entry={d,img:shot,at:Date.now()};
@@ -575,7 +591,7 @@ function show(entry){
    <div class="dots"><button class="on" aria-label="Page 1"></button><button aria-label="Page 2"></button><button aria-label="Page 3"></button></div></div><div class="swipe cap">‹ swipe for more ›</div>
    <div class="pages" id="pages">
     <div class="pg">${hd}<div class="rows olive">${r('Type',d.type)}${r('Era',d.era)}${r('Seats',d.seats)}${r('Storage',d.storage)}${r('Body condition',d.condition)}${r('Specialist',d.specialist)}</div></div>
-    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r("ID'd by",d.idBy||'SHAPE')}${r('Badge read',d.badge||'—')}</div></div>
+    <div class="pg">${hd}<div class="rows olive">${r('Power',d.hp)}${r('Top speed',d.top)}${r('0–60',d.zero60)}${r('Drive',d.drive)}${r('Body color',d.color||'—')}${r("ID'd by",d.idBy||'BODY')}${r('Badge read',d.badge||'—')}</div></div>
     <div class="pg">${hd}<div class="rows khaki">${r('Access',d.access,'key')}${r('Security',d.security,'shield')}${r('Tracker',d.tracker,'pin')}${r('Street value',money(d.value))}${r('Trade-in',money(d.sell))}${r('Register (TX/yr)',typeof d.register==='number'?money(d.register):d.register)}</div></div>
    </div>
    <form class="foot" id="tagf"><input id="nm" placeholder="Wrong? Type make & model" autocomplete="off" value="${d.make==='Unknown'?'':esc(d.make+' '+d.model)}"><button class="cap" type="submit">Tag</button></form>
@@ -613,7 +629,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b9';
+const BUILD='b10';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
