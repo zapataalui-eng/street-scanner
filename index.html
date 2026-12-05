@@ -52,23 +52,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .go{min-height:52px;padding:0 28px;border-radius:999px;border:0;background:var(--acc);color:#140800;font-size:20px;font-weight:600;letter-spacing:.04em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<style>#swap{position:fixed;left:14px;z-index:7;display:flex;padding:3px;border-radius:22px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-#swap b{padding:7px 12px;border-radius:18px;color:rgba(255,255,255,.6);font:800 12px/1 -apple-system,system-ui;letter-spacing:.08em}
-#swap b.on{background:#fff;color:#000}body.recmode #swap b.r.on{background:#ff3b30;color:#fff}
+<style>#swap{position:fixed;z-index:7;width:46px;height:46px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-tap-highlight-color:transparent}
+#swap svg{transition:transform .45s cubic-bezier(.3,.7,.3,1)}#swap.on svg{transform:rotate(180deg)}#swap:active{background:rgba(255,255,255,.26)}
 body.recmode #hold span{background:#ff3b30!important;border-color:#ff3b30!important;box-shadow:0 0 22px rgba(255,59,48,.55)}
 body.recmode #hold::after{content:'HOLD';position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:900 15px/1 -apple-system,system-ui;letter-spacing:.12em;pointer-events:none;z-index:2}
 body.rec #hold span{transform:scale(.86);transition:transform .15s}
 #recbar{position:fixed;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:8px;padding:8px 15px;border-radius:20px;background:rgba(0,0,0,.62);color:#fff;font:600 13px/1.2 -apple-system,system-ui;letter-spacing:.03em;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 body.rec #recbar{display:flex}#recbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff3b30;animation:rb 1s infinite}#recbar.ok i{background:#34c759;animation:none}
 @keyframes rb{50%{opacity:.2}}
-#swap b{transition:background .25s,color .25s,transform .25s}#swap b.on{transform:scale(1.06)}
 #hold span{transition:background .3s,box-shadow .3s}
 #hold.flip{animation:flip .5s cubic-bezier(.3,.7,.3,1)}@keyframes flip{0%{transform:rotateY(0)}45%{transform:rotateY(90deg) scale(.8)}55%{transform:rotateY(-90deg) scale(.8)}100%{transform:rotateY(0) scale(1)}}
-#modeflash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);z-index:8;padding:14px 26px;border-radius:18px;background:rgba(0,0,0,.7);color:#fff;font:900 22px/1 -apple-system,system-ui;letter-spacing:.14em;opacity:0;pointer-events:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-#modeflash.r{background:rgba(255,59,48,.85)}#modeflash.go{animation:mf .9s ease}
-@keyframes mf{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.95)}}
 body.recmode #ret{border-color:rgba(255,59,48,.55)!important;transition:border-color .3s}
 body.rec #ret{border-color:rgba(255,59,48,.85)!important}
+#st{display:none!important}
 </style></head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
@@ -79,7 +75,7 @@ body.rec #ret{border-color:rgba(255,59,48,.85)!important}
 <div class="zooms" id="zooms"></div>
 <div class="hint cap" id="hint">Hold to scan · pinch to zoom</div>
 <nav class="bar">
-  <button id="swap" aria-label="Switch between scan and record"><b class="s on">SCAN</b><b class="r">REC</b></button><div id="recbar"></div><div id="modeflash"></div><button class="side" id="torch" aria-label="Flashlight" disabled><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14h4" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button id="swap" aria-label="Switch between scan and record"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M4.8 10.2A7.4 7.4 0 0 1 17.6 6.6"/><path d="M19.2 13.8A7.4 7.4 0 0 1 6.4 17.4"/><path d="M20.4 3.6l-.3 5.6-5.2-1.9z" fill="#fff" stroke="none"/><path d="M3.6 20.4l.3-5.6 5.2 1.9z" fill="#fff" stroke="none"/></svg></button><div id="recbar"></div><button class="side" id="torch" aria-label="Flashlight" disabled><svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 2h10v4l-3 4v12h-4V10L7 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 14h4" stroke="currentColor" stroke-width="2"/></svg></button>
   <button class="hold" id="hold" aria-label="Hold to scan">
     <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="44" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="6"/><circle id="prog" cx="48" cy="48" r="44" fill="none" stroke="#ff6a1a" stroke-width="6" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
     <span class="core"></span>
@@ -379,6 +375,9 @@ async function startCam(){
       const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
       const u=devs.find(d=>/ultra ?wide/i.test(d.label)&&/back|rear|environment/i.test(d.label)&&!/front|user|face/i.test(d.label));
       if(u&&u.deviceId!==mainId)ultraId=u.deviceId;
+      /* iPhone 11 Pro and newer: the back triple / dual-wide camera does 0.5x to max zoom like the native Camera app */
+      const vd=devs.find(d=>/back (triple|dual wide) camera/i.test(d.label));
+      if(vd){try{await openStream(vd.deviceId);const cz=track.getCapabilities?track.getCapabilities().zoom:null;if(cz&&cz.min<=1.01&&cz.max>=2){VIRT=true;ultraId='virt';mainId=vd.deviceId;hwZoom=cz}else await openStream(mainId)}catch(e){try{await openStream(mainId)}catch(e2){}}}
     }catch(e){}
     $('gate').classList.remove('show');buildZooms();applyZoom(1);
   }catch(e){
@@ -403,6 +402,15 @@ function buildZooms(){
   const steps=(ultraId?[.5]:[]).concat([1,2,5]);
   $('zooms').innerHTML=steps.map(z=>`<button data-z="${z}">${z===.5?'.5':z}×</button>`).join('');
 }
+var VIRT=false;const _az=applyZoom;
+applyZoom=async function(z){
+  if(!VIRT)return _az(z);
+  z=Math.max(.5,Math.min(15,z));zoom=z;onUltra=false;
+  let hw=Math.min(hwZoom.max,Math.max(hwZoom.min,z*2));
+  try{await track.applyConstraints({advanced:[{zoom:hw}]})}catch(e){hw=1}
+  dz=Math.max(1,z*2/hw);layout();
+  [...$('zooms').children].forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.z-z)<.05));
+};
 async function applyZoom(z){
   z=Math.max(ultraId?.5:1,Math.min(10,z));
   const wantUltra=!!(z<1&&ultraId);
@@ -426,7 +434,7 @@ const pts=new Map();let pinch0=0,zoom0=1;
 const pd=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 $('pinch').addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){pinch0=pd();zoom0=zoom}});
 $('pinch').addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pts.size===2&&pinch0){const z=Math.max(ultraId?.5:1,Math.min(10,zoom0*pd()/pinch0));if(ultraId&&(z<.9)!==onUltra&&(z<1||onUltra)){if(!window.__pz)blip(800,.03,0,'square',.03);window.__pz=z<.9?.5:1;$('hint').textContent=z<.9?'Let go for 0.5×':'Let go for 1×';return}window.__pz=0;if(Math.abs(z-zoom)>.05){zoom=z;applyZoom(z)}}});
+  if(pts.size===2&&pinch0){const z=Math.max(ultraId?.5:1,Math.min(10,zoom0*pd()/pinch0));if(!VIRT&&ultraId&&(z<.9)!==onUltra&&(z<1||onUltra)){if(!window.__pz)blip(800,.03,0,'square',.03);window.__pz=z<.9?.5:1;$('hint').textContent=z<.9?'Let go for 0.5×':'Let go for 1×';return}window.__pz=0;if(Math.abs(z-zoom)>.05){zoom=z;applyZoom(z)}}});
 ['pointerup','pointercancel'].forEach(t=>$('pinch').addEventListener(t,e=>{pts.delete(e.pointerId);if(pts.size<2){pinch0=0;if(window.__pz){const z=window.__pz;window.__pz=0;applyZoom(z);$('hint').textContent=HINT()}}}));
 
 $('start').onclick=startCam;
@@ -496,7 +504,7 @@ async function loadRefs(){
     const buf=new Int8Array(await (await fetch('clf.bin?v='+BUILD)).arrayBuffer());
     const D=meta.dim,H=meta.hid,C=meta.models.length;
     window.__refs={D,H,C,models:meta.models,s1:meta.s1,s2:meta.s2,b1:Float32Array.from(meta.b1),b2:Float32Array.from(meta.b2),W1:buf.subarray(0,D*H),W2:buf.subarray(D*H,D*H+H*C)};
-    setSt('Ready · '+C+' models');
+    
   }catch(e){}
 }
 function myRefs(){try{return JSON.parse(localStorage.getItem('myrefs')||'[]')}catch(e){return[]}}
@@ -583,11 +591,11 @@ function begin(e){
 }
 /* ---------- REC mode: hold the red HOLD button and walk around; it collects points on each car and keeps the best, sharpest frame; let go to see it ---------- */
 let recMode=false,walking=false,wBusy=false,cl=null,wMiss=0,walkShot=null,wBest=null;const NEED=8;
-const HINT=()=>recMode?'REC · hold HOLD and walk around · let go to see the car':'Hold to scan · pinch to zoom';
+const HINT=()=>recMode?'Hold & walk · let go to see the car':'Hold to scan · pinch to zoom';
 function cosv(a,b){let s=0,na=0,nb=0;for(let k=0;k<a.length;k++){s+=a[k]*b[k];na+=a[k]*a[k];nb+=b[k]*b[k]}return s/Math.sqrt(na*nb||1)}
 function lum(c){const w=48,h=Math.max(8,Math.round(c.height*w/c.width)),t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);const p=x.getImageData(0,0,w,h).data;let s=0;for(let i=0;i<p.length;i+=4)s+=.299*p[i]+.587*p[i+1]+.114*p[i+2];return s/(p.length/4)}
 function newCl(){cl={sum:null,n:0,veh:0,frames:0,score:{},bestQ:0,c:null,f:null,m:null}}
-function placeUI(){const b=document.querySelector('.bar');if(b)$('swap').style.bottom=(innerHeight-b.getBoundingClientRect().top+14)+'px';const t=document.querySelector('.top');if(t)$('recbar').style.top=(t.getBoundingClientRect().bottom+10)+'px'}
+function placeUI(){const b=document.querySelector('.bar');const hr=$('hold').getBoundingClientRect(),gr=$('gar').getBoundingClientRect(),sw=$('swap');if(hr.width){const cx=(hr.right+gr.left)/2,cy=hr.top+hr.height/2,z=Math.max(36,Math.min(46,gr.left-hr.right-10));Object.assign(sw.style,{width:z+'px',height:z+'px',left:(cx-z/2)+'px',top:(cy-z/2)+'px'})}const t=document.querySelector('.top');if(t)$('recbar').style.top=(t.getBoundingClientRect().bottom+10)+'px'}
 function recUI(t,p,ok){const r=$('recbar');r.innerHTML='<i></i>'+esc(t);r.classList.toggle('ok',!!ok);prog(p||0)}
 function snap(c){return{sum:Float32Array.from(c.sum),n:c.n,veh:c.veh,frames:c.frames,score:JSON.parse(JSON.stringify(c.score)),c:c.c,f:c.f,m:c.m}}
 async function walkTick(){
@@ -638,7 +646,7 @@ function walkStop(){
   if(!pick){fail();toast('No car locked. Get the whole car in view and hold longer.');return}
   const go=()=>{if(wBusy){setTimeout(go,60);return}emb=pick.sum;embN=pick.n;score=pick.score;veh=pick.veh;frames=pick.frames;walkShot={c:pick.c,f:pick.f};finish()};go();
 }
-function setMode(r){recMode=r;document.body.classList.toggle('recmode',r);const b=$('swap').children;b[0].classList.toggle('on',!r);b[1].classList.toggle('on',r);$('hint').textContent=HINT();blip(r?900:600,.05,0,'square',.04);blip(r?1300:450,.06,.07,'square',.04);if(navigator.vibrate)navigator.vibrate(15);const h=$('hold');h.classList.remove('flip');void h.offsetWidth;h.classList.add('flip');const f=$('modeflash');f.textContent=r?'● REC MODE':'SCAN MODE';f.className=r?'r':'';void f.offsetWidth;f.classList.add('go')}
+function setMode(r){recMode=r;document.body.classList.toggle('recmode',r);$('swap').classList.toggle('on',r);$('hint').textContent=HINT();blip(r?900:600,.05,0,'square',.04);blip(r?1300:450,.06,.07,'square',.04);if(navigator.vibrate)navigator.vibrate(15);const h=$('hold');h.classList.remove('flip');void h.offsetWidth;h.classList.add('flip')}
 function stopScanUI(){scanning=false;cancelAnimationFrame(raf);humStop();prog(0);document.body.classList.remove('scanning');$('hint').textContent=HINT()}
 function cancel(){if(walking){walkStop();return}if(!scanning)return;stopScanUI();toast('Hold until the ring fills')}
 const hb=$('hold');
@@ -757,7 +765,7 @@ function boot(){
 $('lockf').onsubmit=async e=>{e.preventDefault();audio();
   if(await sha($('code').value.trim().toUpperCase())===KEY){try{localStorage.setItem('ss_unlock',KEY)}catch(_){}$('code').blur();done();boot()}
   else{$('lockerr').textContent='Wrong code';$('code').value='';fail()}};
-const BUILD='b13';
+const BUILD='b14';
 async function checkUpdate(){try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?b='+m[1])}catch(e){}}
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const IPHONE=/iPhone|iPod/.test(navigator.userAgent)||/[?&]desktop/.test(location.search);
